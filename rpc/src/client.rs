@@ -22,19 +22,24 @@ mod native {
     use jsonrpsee::core::client::{BatchResponse, ClientT, Subscription, SubscriptionClientT};
     use jsonrpsee::core::params::BatchRequestBuilder;
     use jsonrpsee::core::traits::ToRpcParams;
+    use jsonrpsee::http_client::transport::Error as HttpTransportError;
     use jsonrpsee::http_client::{HeaderMap, HttpClient, HttpClientBuilder};
     use jsonrpsee::ws_client::{PingConfig, WsClient, WsClientBuilder};
     use serde::de::DeserializeOwned;
     use tokio::sync::RwLock;
+    use tracing::{debug, warn};
 
     use crate::Error;
 
     const MAX_RESPONSE_SIZE: usize = 256 * 1024 * 1024;
+    const HTTP_TCP_KEEPALIVE_IDLE: Duration = Duration::from_secs(30);
+    const HTTP_TCP_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
+    const HTTP_TCP_KEEPALIVE_RETRIES: u32 = 3;
 
     /// Json RPC client.
     pub enum Client {
         /// A client using 'http\[s\]' protocol.
-        Http(HttpClient),
+        Http(HttpReconnectClient<HttpClient>),
         /// A client using 'ws\[s\]' protocol.
         Ws(WsReconnectClient<WsClient>),
     }
@@ -57,17 +62,18 @@ mod native {
             let protocol = url.split_once(':').map(|(proto, _)| proto);
             let client = match protocol {
                 Some("http") | Some("https") => {
-                    let headers = build_headers(auth_token)?;
-                    let mut builder = HttpClientBuilder::default()
-                        .max_response_size(MAX_RESPONSE_SIZE as u32)
-                        .set_headers(headers);
-                    if let Some(timeout) = request_timeout {
-                        builder = builder.request_timeout(timeout);
-                    }
-                    if let Some(timeout) = connect_timeout {
-                        builder = builder.connect_timeout(timeout);
-                    }
-                    Client::Http(builder.build(url)?)
+                    let url = url.to_owned();
+                    let auth_token = auth_token.map(str::to_owned);
+                    Client::Http(HttpReconnectClient::new_with_factory(Arc::new(
+                        move || {
+                            let builder = http_client_builder(
+                                auth_token.as_deref(),
+                                connect_timeout,
+                                request_timeout,
+                            )?;
+                            Ok(builder.build(&url)?)
+                        },
+                    ))?)
                 }
                 Some("ws") | Some("wss") => Client::Ws(
                     WsReconnectClient::new(url, auth_token, connect_timeout, request_timeout)
@@ -233,6 +239,132 @@ mod native {
         }
     }
 
+    /// HTTP client that opens a new connection after a request times out.
+    ///
+    /// The `https` transport of [`HttpClient`] negotiates HTTP/2, and its
+    /// connection pool keeps one multiplexed connection per host. If that
+    /// connection stops delivering responses (for example, a middlebox drops
+    /// the flow without a reset), every later request goes over the same
+    /// connection and times out too, until the OS gives up on the TCP
+    /// connection many minutes later. jsonrpsee 0.26 does not expose HTTP/2
+    /// PING keepalive or pool settings, so it cannot detect this itself.
+    ///
+    /// Each [`HttpClient`] has its own pool. So after a request fails with a
+    /// timeout or a connection-level transport error, this wrapper replaces
+    /// the inner client, and the next request dials a new connection.
+    /// Requests that are already in flight keep their reference to the old
+    /// client and finish normally. Many failures from the same client cause
+    /// only one rebuild.
+    pub struct HttpReconnectClient<C> {
+        state: std::sync::Mutex<HttpState<C>>,
+        build: HttpBuildFn<C>,
+    }
+
+    struct HttpState<C> {
+        inner: Arc<C>,
+        generation: u64,
+    }
+
+    type HttpBuildFn<C> = Arc<dyn Fn() -> Result<C, Error> + Send + Sync>;
+
+    impl<C> HttpReconnectClient<C>
+    where
+        C: ClientT + Send + Sync,
+    {
+        fn new_with_factory(build: HttpBuildFn<C>) -> Result<Self, Error> {
+            let inner = Arc::new((build)()?);
+            Ok(Self {
+                state: std::sync::Mutex::new(HttpState {
+                    inner,
+                    generation: 0,
+                }),
+                build,
+            })
+        }
+
+        fn lock_state(&self) -> std::sync::MutexGuard<'_, HttpState<C>> {
+            // The lock is never held across a panic point that leaves the
+            // state inconsistent, so a poisoned lock is safe to reuse.
+            self.state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        }
+
+        fn current(&self) -> (u64, Arc<C>) {
+            let state = self.lock_state();
+            (state.generation, state.inner.clone())
+        }
+
+        /// Checks the result of a call made on the client of `generation`
+        /// and replaces that client if the error means its connection may be
+        /// stuck.
+        fn check<T>(&self, generation: u64, res: Result<T, ClientError>) -> Result<T, ClientError> {
+            if let Err(err) = &res
+                && should_reconnect_http(err)
+            {
+                self.reconnect(generation, err);
+            }
+            res
+        }
+
+        fn reconnect(&self, generation: u64, err: &ClientError) {
+            let mut state = self.lock_state();
+            if state.generation != generation {
+                // Another call already replaced this client.
+                return;
+            }
+            match (self.build)() {
+                Ok(client) => {
+                    state.inner = Arc::new(client);
+                    state.generation += 1;
+                    debug!("rebuilt http client after error: {err}");
+                }
+                Err(build_err) => {
+                    warn!("failed to rebuild http client after error ({err}): {build_err}");
+                }
+            }
+        }
+
+        async fn notification<Params>(
+            &self,
+            method: &str,
+            params: Params,
+        ) -> Result<(), ClientError>
+        where
+            Params: ToRpcParams + Send,
+        {
+            let (generation, inner) = self.current();
+            let res = inner.notification(method, params).await;
+            self.check(generation, res)
+        }
+
+        async fn request<R, Params>(&self, method: &str, params: Params) -> Result<R, ClientError>
+        where
+            R: DeserializeOwned,
+            Params: ToRpcParams + Send,
+        {
+            let (generation, inner) = self.current();
+            let res = inner.request(method, params).await;
+            self.check(generation, res)
+        }
+    }
+
+    /// Returns true if `err` means the HTTP connection may be unusable.
+    ///
+    /// A timeout or a network/protocol error does. A response with an error
+    /// status, or a request that is too large, does not: the connection
+    /// works, so a new one would not help.
+    fn should_reconnect_http(err: &ClientError) -> bool {
+        match err {
+            ClientError::RequestTimeout => true,
+            ClientError::Transport(err) => !matches!(
+                err.downcast_ref::<HttpTransportError>(),
+                Some(HttpTransportError::Rejected { .. } | HttpTransportError::RequestTooLarge)
+            ),
+            _ => false,
+        }
+    }
+
     fn build_headers(auth_token: Option<&str>) -> Result<HeaderMap, Error> {
         let mut headers = HeaderMap::new();
 
@@ -242,6 +374,31 @@ mod native {
         }
 
         Ok(headers)
+    }
+
+    fn http_client_builder(
+        auth_token: Option<&str>,
+        connect_timeout: Option<Duration>,
+        request_timeout: Option<Duration>,
+    ) -> Result<HttpClientBuilder, Error> {
+        let headers = build_headers(auth_token)?;
+        // TCP keepalive finds idle connections whose peer is gone. It does not
+        // help while a request is waiting for its response (the OS then uses
+        // retransmission timeouts instead), so `HttpReconnectClient` handles
+        // that case. jsonrpsee 0.26 has no option for HTTP/2 PING keepalive.
+        let mut builder = HttpClientBuilder::default()
+            .max_response_size(MAX_RESPONSE_SIZE as u32)
+            .set_headers(headers)
+            .set_keep_alive(Some(HTTP_TCP_KEEPALIVE_IDLE))
+            .set_keep_alive_interval(Some(HTTP_TCP_KEEPALIVE_INTERVAL))
+            .set_keep_alive_retries(Some(HTTP_TCP_KEEPALIVE_RETRIES));
+        if let Some(timeout) = request_timeout {
+            builder = builder.request_timeout(timeout);
+        }
+        if let Some(timeout) = connect_timeout {
+            builder = builder.connect_timeout(timeout);
+        }
+        Ok(builder)
     }
 
     async fn build_ws_client(
@@ -298,7 +455,13 @@ mod native {
             R: DeserializeOwned + fmt::Debug + 'a,
         {
             match self {
-                Client::Http(client) => client.batch_request(batch).await,
+                Client::Http(client) => {
+                    // Inlined like the `Ws` arm below: an `async fn` helper
+                    // returning `BatchResponse<'a, _>` hits rust-lang/rust#100013.
+                    let (generation, inner) = client.current();
+                    let res = inner.batch_request(batch).await;
+                    client.check(generation, res)
+                }
                 Client::Ws(client) => {
                     let inner = client.get_inner().await?;
                     let err = match inner.batch_request(batch).await {
@@ -324,11 +487,7 @@ mod native {
             N: DeserializeOwned,
         {
             match self {
-                Client::Http(client) => {
-                    client
-                        .subscribe(subscribe_method, params, unsubscribe_method)
-                        .await
-                }
+                Client::Http(_) => Err(ClientError::HttpNotImplemented),
                 Client::Ws(client) => {
                     client
                         .subscribe(subscribe_method, params, unsubscribe_method)
@@ -342,7 +501,7 @@ mod native {
             N: DeserializeOwned,
         {
             match self {
-                Client::Http(client) => client.subscribe_to_method(method).await,
+                Client::Http(_) => Err(ClientError::HttpNotImplemented),
                 Client::Ws(client) => client.subscribe_to_method(method).await,
             }
         }
@@ -368,7 +527,14 @@ mod native {
         use tokio::join;
         use tokio::sync::Barrier;
 
-        use super::{BuildFn, Client, WsReconnectClient};
+        use jsonrpsee::http_client::HttpClient;
+        use jsonrpsee::http_client::transport::Error as HttpTransportError;
+        use tokio::sync::Notify;
+
+        use super::{
+            BuildFn, Client, HttpBuildFn, HttpReconnectClient, WsReconnectClient,
+            http_client_builder, stall_server,
+        };
 
         struct FakeWsClient {
             remaining_failures: AtomicUsize,
@@ -609,6 +775,359 @@ mod native {
                 Err(ClientError::RequestTimeout) => panic!("failed via request timeout"),
                 Err(_) => {}
             }
+        }
+
+        /// Fake HTTP client. The method name selects the behavior:
+        /// `"timeout"` fails with a request timeout, `"rejected"` fails with
+        /// an HTTP 503, `"slow"` waits for `release` and then succeeds, and
+        /// any other method succeeds at once. Each result is the id of the
+        /// client that served the call.
+        struct FakeHttpClient {
+            id: u64,
+            barrier: Option<Arc<Barrier>>,
+            release: Arc<Notify>,
+        }
+
+        impl ClientT for FakeHttpClient {
+            async fn notification<Params>(
+                &self,
+                _method: &str,
+                _params: Params,
+            ) -> Result<(), ClientError>
+            where
+                Params: jsonrpsee::core::traits::ToRpcParams + Send,
+            {
+                Ok(())
+            }
+
+            fn request<R, Params>(
+                &self,
+                method: &str,
+                _params: Params,
+            ) -> impl std::future::Future<Output = Result<R, ClientError>> + Send
+            where
+                R: DeserializeOwned,
+                Params: jsonrpsee::core::traits::ToRpcParams + Send,
+            {
+                let method = method.to_owned();
+                async move {
+                    match method.as_str() {
+                        "timeout" => {
+                            if let Some(barrier) = &self.barrier {
+                                barrier.wait().await;
+                            }
+                            Err(ClientError::RequestTimeout)
+                        }
+                        "rejected" => Err(ClientError::Transport(Box::new(
+                            HttpTransportError::Rejected { status_code: 503 },
+                        ))),
+                        "slow" => {
+                            self.release.notified().await;
+                            serde_json::from_value(serde_json::json!(self.id))
+                                .map_err(ClientError::ParseError)
+                        }
+                        _ => serde_json::from_value(serde_json::json!(self.id))
+                            .map_err(ClientError::ParseError),
+                    }
+                }
+            }
+
+            async fn batch_request<'a, R>(
+                &self,
+                _batch: BatchRequestBuilder<'a>,
+            ) -> Result<jsonrpsee::core::client::BatchResponse<'a, R>, ClientError>
+            where
+                R: DeserializeOwned + std::fmt::Debug + 'a,
+            {
+                Err(ClientError::Custom("not implemented".into()))
+            }
+        }
+
+        fn fake_http_factory(
+            barrier: Option<Arc<Barrier>>,
+            release: Arc<Notify>,
+        ) -> (HttpBuildFn<FakeHttpClient>, Arc<AtomicUsize>) {
+            let build_count = Arc::new(AtomicUsize::new(0));
+            let build: HttpBuildFn<FakeHttpClient> = {
+                let build_count = build_count.clone();
+                Arc::new(move || {
+                    let id = build_count.fetch_add(1, Ordering::SeqCst) as u64;
+                    Ok(FakeHttpClient {
+                        id,
+                        barrier: barrier.clone(),
+                        release: release.clone(),
+                    })
+                })
+            };
+            (build, build_count)
+        }
+
+        #[tokio::test]
+        async fn http_timeout_rebuilds_client() {
+            let (build, build_count) = fake_http_factory(None, Arc::new(Notify::new()));
+            let client = HttpReconnectClient::new_with_factory(build).unwrap();
+            assert_eq!(
+                client
+                    .request::<u64, _>("ok", Vec::<u8>::new())
+                    .await
+                    .unwrap(),
+                0
+            );
+
+            let err = client
+                .request::<u64, _>("timeout", Vec::<u8>::new())
+                .await
+                .unwrap_err();
+            assert!(matches!(err, ClientError::RequestTimeout));
+            assert_eq!(build_count.load(Ordering::SeqCst), 2);
+            assert_eq!(
+                client
+                    .request::<u64, _>("ok", Vec::<u8>::new())
+                    .await
+                    .unwrap(),
+                1
+            );
+        }
+
+        #[tokio::test]
+        async fn http_rejected_status_keeps_client() {
+            let (build, build_count) = fake_http_factory(None, Arc::new(Notify::new()));
+            let client = HttpReconnectClient::new_with_factory(build).unwrap();
+
+            let err = client
+                .request::<u64, _>("rejected", Vec::<u8>::new())
+                .await
+                .unwrap_err();
+            assert!(matches!(err, ClientError::Transport(_)));
+            assert_eq!(build_count.load(Ordering::SeqCst), 1);
+            assert_eq!(
+                client
+                    .request::<u64, _>("ok", Vec::<u8>::new())
+                    .await
+                    .unwrap(),
+                0
+            );
+        }
+
+        #[tokio::test]
+        async fn http_concurrent_timeouts_rebuild_once() {
+            let barrier = Arc::new(Barrier::new(3));
+            let (build, build_count) =
+                fake_http_factory(Some(barrier.clone()), Arc::new(Notify::new()));
+            let client = HttpReconnectClient::new_with_factory(build).unwrap();
+
+            // Three requests on the first client all time out together.
+            let (a, b, c) = join!(
+                client.request::<u64, _>("timeout", Vec::<u8>::new()),
+                client.request::<u64, _>("timeout", Vec::<u8>::new()),
+                client.request::<u64, _>("timeout", Vec::<u8>::new()),
+            );
+            assert!(matches!(a, Err(ClientError::RequestTimeout)));
+            assert!(matches!(b, Err(ClientError::RequestTimeout)));
+            assert!(matches!(c, Err(ClientError::RequestTimeout)));
+            assert_eq!(build_count.load(Ordering::SeqCst), 2);
+            assert_eq!(
+                client
+                    .request::<u64, _>("ok", Vec::<u8>::new())
+                    .await
+                    .unwrap(),
+                1
+            );
+        }
+
+        #[tokio::test]
+        async fn http_rebuild_keeps_in_flight_requests() {
+            let release = Arc::new(Notify::new());
+            let (build, build_count) = fake_http_factory(None, release.clone());
+            let client = HttpReconnectClient::new_with_factory(build).unwrap();
+
+            // A slow request is in flight on client 0 when another request on
+            // client 0 times out and causes a rebuild.
+            let (slow, ()) = join!(client.request::<u64, _>("slow", Vec::<u8>::new()), async {
+                let err = client
+                    .request::<u64, _>("timeout", Vec::<u8>::new())
+                    .await
+                    .unwrap_err();
+                assert!(matches!(err, ClientError::RequestTimeout));
+                assert_eq!(build_count.load(Ordering::SeqCst), 2);
+                assert_eq!(
+                    client
+                        .request::<u64, _>("ok", Vec::<u8>::new())
+                        .await
+                        .unwrap(),
+                    1
+                );
+                release.notify_one();
+            });
+            // The slow request finished on the old client.
+            assert_eq!(slow.unwrap(), 0);
+            assert_eq!(build_count.load(Ordering::SeqCst), 2);
+        }
+
+        /// Reproduces a stalled HTTP/2 connection: the server accepts the
+        /// first connection but never sends anything back on it. A request
+        /// that times out must make the next request use a new connection,
+        /// instead of every retry going over the same dead connection.
+        #[tokio::test]
+        async fn http_request_after_timeout_uses_new_connection() {
+            let server = stall_server::StallFirstConnServer::start().await;
+            let tls_config = server.client_tls_config();
+            let url = server.url().to_owned();
+            // Same as `Client::new`, but trusts the test server's certificate.
+            let build: HttpBuildFn<HttpClient> = Arc::new(move || {
+                let builder = http_client_builder(None, None, Some(Duration::from_millis(500)))?
+                    .with_custom_cert_store(tls_config.clone());
+                Ok(builder.build(&url)?)
+            });
+            let client = Client::Http(HttpReconnectClient::new_with_factory(build).unwrap());
+
+            // One request plus four retries, like a caller with a retry loop.
+            let mut attempts = Vec::new();
+            for _ in 0..5 {
+                let res = client.request::<u64, _>("test", Vec::<u8>::new()).await;
+                attempts.push((res, server.connections()));
+            }
+
+            let summary = format!(
+                "attempts (result, connections accepted so far): {attempts:?}; h2 connections: {}",
+                server.h2_connections()
+            );
+            println!("{summary}");
+            assert!(
+                matches!(attempts[0].0, Err(ClientError::RequestTimeout)),
+                "{summary}"
+            );
+            for (res, _) in &attempts[1..] {
+                assert!(matches!(res, Ok(7)), "{summary}");
+            }
+            assert_eq!(server.connections(), 2, "{summary}");
+            assert_eq!(server.h2_connections(), 2, "{summary}");
+        }
+    }
+
+    /// A TLS server that speaks HTTP/2 and leaves its first connection silent.
+    #[cfg(test)]
+    mod stall_server {
+        use std::convert::Infallible;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        use bytes::Bytes;
+        use http_body_util::{BodyExt, Full};
+        use hyper::body::Incoming;
+        use hyper::service::service_fn;
+        use hyper::{Request, Response};
+        use hyper_util::rt::{TokioExecutor, TokioIo};
+        use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+        use tokio::net::TcpListener;
+        use tokio_rustls::TlsAcceptor;
+
+        pub(super) struct StallFirstConnServer {
+            url: String,
+            cert: CertificateDer<'static>,
+            connections: Arc<AtomicUsize>,
+            h2_connections: Arc<AtomicUsize>,
+        }
+
+        fn ring() -> Arc<rustls::crypto::CryptoProvider> {
+            Arc::new(rustls::crypto::ring::default_provider())
+        }
+
+        impl StallFirstConnServer {
+            pub(super) async fn start() -> Self {
+                let rcgen::CertifiedKey { cert, key_pair } =
+                    rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+                let cert = cert.der().clone();
+                let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key_pair.serialize_der()));
+
+                let mut server_config = rustls::ServerConfig::builder_with_provider(ring())
+                    .with_safe_default_protocol_versions()
+                    .unwrap()
+                    .with_no_client_auth()
+                    .with_single_cert(vec![cert.clone()], key)
+                    .unwrap();
+                server_config.alpn_protocols = vec![b"h2".to_vec()];
+                let acceptor = TlsAcceptor::from(Arc::new(server_config));
+
+                let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let port = listener.local_addr().unwrap().port();
+                let connections = Arc::new(AtomicUsize::new(0));
+                let h2_connections = Arc::new(AtomicUsize::new(0));
+
+                tokio::spawn({
+                    let connections = connections.clone();
+                    let h2_connections = h2_connections.clone();
+                    async move {
+                        loop {
+                            let (tcp, _) = listener.accept().await.unwrap();
+                            let id = connections.fetch_add(1, Ordering::SeqCst);
+                            let acceptor = acceptor.clone();
+                            let h2_connections = h2_connections.clone();
+                            tokio::spawn(async move {
+                                let Ok(tls) = acceptor.accept(tcp).await else {
+                                    return;
+                                };
+                                if tls.get_ref().1.alpn_protocol() == Some(b"h2") {
+                                    h2_connections.fetch_add(1, Ordering::SeqCst);
+                                }
+                                if id == 0 {
+                                    // Keep the connection open but never read
+                                    // or write on it again.
+                                    let _tls = tls;
+                                    std::future::pending::<()>().await;
+                                    return;
+                                }
+                                let _ =
+                                    hyper::server::conn::http2::Builder::new(TokioExecutor::new())
+                                        .serve_connection(TokioIo::new(tls), service_fn(answer))
+                                        .await;
+                            });
+                        }
+                    }
+                });
+
+                Self {
+                    url: format!("https://localhost:{port}"),
+                    cert,
+                    connections,
+                    h2_connections,
+                }
+            }
+
+            pub(super) fn url(&self) -> &str {
+                &self.url
+            }
+
+            pub(super) fn client_tls_config(&self) -> rustls::ClientConfig {
+                let mut roots = rustls::RootCertStore::empty();
+                roots.add(self.cert.clone()).unwrap();
+                rustls::ClientConfig::builder_with_provider(ring())
+                    .with_safe_default_protocol_versions()
+                    .unwrap()
+                    .with_root_certificates(roots)
+                    .with_no_client_auth()
+            }
+
+            /// Number of TCP connections the server has accepted.
+            pub(super) fn connections(&self) -> usize {
+                self.connections.load(Ordering::SeqCst)
+            }
+
+            /// Number of connections that negotiated HTTP/2 via ALPN.
+            pub(super) fn h2_connections(&self) -> usize {
+                self.h2_connections.load(Ordering::SeqCst)
+            }
+        }
+
+        /// Answers any JSON-RPC request with result `7`.
+        async fn answer(req: Request<Incoming>) -> Result<Response<Full<Bytes>>, Infallible> {
+            let body = req.into_body().collect().await.unwrap().to_bytes();
+            let req: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            let resp = serde_json::json!({ "jsonrpc": "2.0", "id": req["id"], "result": 7 });
+            Ok(Response::builder()
+                .header("content-type", "application/json")
+                .body(Full::new(Bytes::from(resp.to_string())))
+                .unwrap())
         }
     }
 }
