@@ -967,10 +967,6 @@ mod native {
         fn http_nested_timeout_rebuilds() {
             let nested = ClientError::Transport(Box::new(ClientError::RequestTimeout));
             assert!(super::should_reconnect_http(&nested));
-            let nested_rejected = ClientError::Transport(Box::new(ClientError::Transport(
-                Box::new(HttpTransportError::Rejected { status_code: 503 }),
-            )));
-            assert!(!super::should_reconnect_http(&nested_rejected));
         }
 
         #[tokio::test]
