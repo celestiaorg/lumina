@@ -352,17 +352,23 @@ mod native {
     /// status, a request or response that is too large, or a response body
     /// that is not JSON does not: the connection works, so a new one would
     /// not help.
+    ///
+    /// jsonrpsee 0.26 wraps notification errors in a second
+    /// `ClientError::Transport`, so a nested `ClientError` is checked too.
     fn should_reconnect_http(err: &ClientError) -> bool {
         match err {
             ClientError::RequestTimeout => true,
-            ClientError::Transport(err) => !matches!(
-                err.downcast_ref::<HttpTransportError>(),
-                Some(
-                    HttpTransportError::Rejected { .. }
-                        | HttpTransportError::RequestTooLarge
-                        | HttpTransportError::Http(HttpError::TooLarge | HttpError::Malformed)
-                )
-            ),
+            ClientError::Transport(err) => match err.downcast_ref::<ClientError>() {
+                Some(nested) => should_reconnect_http(nested),
+                None => !matches!(
+                    err.downcast_ref::<HttpTransportError>(),
+                    Some(
+                        HttpTransportError::Rejected { .. }
+                            | HttpTransportError::RequestTooLarge
+                            | HttpTransportError::Http(HttpError::TooLarge | HttpError::Malformed)
+                    )
+                ),
+            },
             _ => false,
         }
     }
@@ -920,6 +926,51 @@ mod native {
                     .unwrap(),
                 0
             );
+        }
+
+        /// jsonrpsee 0.26 wraps notification errors twice:
+        /// `Transport(Box<ClientError::Transport(Box<HttpTransportError>)>)`.
+        #[tokio::test]
+        async fn http_oversized_notification_keeps_client() {
+            let build_count = Arc::new(AtomicUsize::new(0));
+            let build: HttpBuildFn<HttpClient> = {
+                let build_count = build_count.clone();
+                Box::new(move || {
+                    build_count.fetch_add(1, Ordering::SeqCst);
+                    // Every request is too large, so it fails before any
+                    // network I/O.
+                    Ok(jsonrpsee::http_client::HttpClientBuilder::default()
+                        .max_request_size(0)
+                        .build("http://127.0.0.1:1")?)
+                })
+            };
+            let client = HttpReconnectClient::new_with_factory(build).unwrap();
+
+            let err = client
+                .notification("test", Vec::<u8>::new())
+                .await
+                .unwrap_err();
+            let ClientError::Transport(outer) = &err else {
+                panic!("expected a transport error, got {err:?}");
+            };
+            let Some(ClientError::Transport(inner)) = outer.downcast_ref::<ClientError>() else {
+                panic!("expected a nested transport error, got {err:?}");
+            };
+            assert!(matches!(
+                inner.downcast_ref::<HttpTransportError>(),
+                Some(HttpTransportError::RequestTooLarge)
+            ));
+            assert_eq!(build_count.load(Ordering::SeqCst), 1);
+        }
+
+        #[test]
+        fn http_nested_timeout_rebuilds() {
+            let nested = ClientError::Transport(Box::new(ClientError::RequestTimeout));
+            assert!(super::should_reconnect_http(&nested));
+            let nested_rejected = ClientError::Transport(Box::new(ClientError::Transport(
+                Box::new(HttpTransportError::Rejected { status_code: 503 }),
+            )));
+            assert!(!super::should_reconnect_http(&nested_rejected));
         }
 
         #[tokio::test]
