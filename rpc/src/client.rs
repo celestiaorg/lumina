@@ -64,7 +64,7 @@ mod native {
                 Some("http") | Some("https") => {
                     let url = url.to_owned();
                     let auth_token = auth_token.map(str::to_owned);
-                    Client::Http(HttpReconnectClient::new_with_factory(Arc::new(
+                    Client::Http(HttpReconnectClient::new_with_factory(Box::new(
                         move || {
                             let builder = http_client_builder(
                                 auth_token.as_deref(),
@@ -256,16 +256,11 @@ mod native {
     /// client and finish normally. Many failures from the same client cause
     /// only one rebuild.
     pub struct HttpReconnectClient<C> {
-        state: std::sync::Mutex<HttpState<C>>,
+        inner: std::sync::Mutex<Arc<C>>,
         build: HttpBuildFn<C>,
     }
 
-    struct HttpState<C> {
-        inner: Arc<C>,
-        generation: u64,
-    }
-
-    type HttpBuildFn<C> = Arc<dyn Fn() -> Result<C, Error> + Send + Sync>;
+    type HttpBuildFn<C> = Box<dyn Fn() -> Result<C, Error> + Send + Sync>;
 
     impl<C> HttpReconnectClient<C>
     where
@@ -274,49 +269,45 @@ mod native {
         fn new_with_factory(build: HttpBuildFn<C>) -> Result<Self, Error> {
             let inner = Arc::new((build)()?);
             Ok(Self {
-                state: std::sync::Mutex::new(HttpState {
-                    inner,
-                    generation: 0,
-                }),
+                inner: std::sync::Mutex::new(inner),
                 build,
             })
         }
 
-        fn lock_state(&self) -> std::sync::MutexGuard<'_, HttpState<C>> {
+        fn lock_inner(&self) -> std::sync::MutexGuard<'_, Arc<C>> {
             // The lock is never held across a panic point that leaves the
             // state inconsistent, so a poisoned lock is safe to reuse.
-            self.state
+            self.inner
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
         }
 
-        fn current(&self) -> (u64, Arc<C>) {
-            let state = self.lock_state();
-            (state.generation, state.inner.clone())
+        fn current(&self) -> Arc<C> {
+            self.lock_inner().clone()
         }
 
-        /// Checks the result of a call made on the client of `generation`
-        /// and replaces that client if the error means its connection may be
-        /// stuck.
-        fn check<T>(&self, generation: u64, res: Result<T, ClientError>) -> Result<T, ClientError> {
+        /// Checks the result of a call made on `used` and replaces that
+        /// client if the error means its connection may be stuck.
+        fn check<T>(&self, used: &Arc<C>, res: Result<T, ClientError>) -> Result<T, ClientError> {
             if let Err(err) = &res
                 && should_reconnect_http(err)
             {
-                self.reconnect(generation, err);
+                self.reconnect(used, err);
             }
             res
         }
 
-        fn reconnect(&self, generation: u64, err: &ClientError) {
-            let mut state = self.lock_state();
-            if state.generation != generation {
+        fn reconnect(&self, used: &Arc<C>, err: &ClientError) {
+            let mut inner = self.lock_inner();
+            // `used` is still alive here, so a new client cannot share its
+            // address and the pointer comparison is reliable.
+            if !Arc::ptr_eq(&inner, used) {
                 // Another call already replaced this client.
                 return;
             }
             match (self.build)() {
                 Ok(client) => {
-                    state.inner = Arc::new(client);
-                    state.generation += 1;
+                    *inner = Arc::new(client);
                     debug!("rebuilt http client after error: {err}");
                 }
                 Err(build_err) => {
@@ -333,9 +324,9 @@ mod native {
         where
             Params: ToRpcParams + Send,
         {
-            let (generation, inner) = self.current();
+            let inner = self.current();
             let res = inner.notification(method, params).await;
-            self.check(generation, res)
+            self.check(&inner, res)
         }
 
         async fn request<R, Params>(&self, method: &str, params: Params) -> Result<R, ClientError>
@@ -343,9 +334,9 @@ mod native {
             R: DeserializeOwned,
             Params: ToRpcParams + Send,
         {
-            let (generation, inner) = self.current();
+            let inner = self.current();
             let res = inner.request(method, params).await;
-            self.check(generation, res)
+            self.check(&inner, res)
         }
     }
 
@@ -458,9 +449,9 @@ mod native {
                 Client::Http(client) => {
                     // Inlined like the `Ws` arm below: an `async fn` helper
                     // returning `BatchResponse<'a, _>` hits rust-lang/rust#100013.
-                    let (generation, inner) = client.current();
+                    let inner = client.current();
                     let res = inner.batch_request(batch).await;
-                    client.check(generation, res)
+                    client.check(&inner, res)
                 }
                 Client::Ws(client) => {
                     let inner = client.get_inner().await?;
@@ -850,7 +841,7 @@ mod native {
             let build_count = Arc::new(AtomicUsize::new(0));
             let build: HttpBuildFn<FakeHttpClient> = {
                 let build_count = build_count.clone();
-                Arc::new(move || {
+                Box::new(move || {
                     let id = build_count.fetch_add(1, Ordering::SeqCst) as u64;
                     Ok(FakeHttpClient {
                         id,
@@ -974,7 +965,7 @@ mod native {
             let tls_config = server.client_tls_config();
             let url = server.url().to_owned();
             // Same as `Client::new`, but trusts the test server's certificate.
-            let build: HttpBuildFn<HttpClient> = Arc::new(move || {
+            let build: HttpBuildFn<HttpClient> = Box::new(move || {
                 let builder = http_client_builder(None, None, Some(Duration::from_millis(500)))?
                     .with_custom_cert_store(tls_config.clone());
                 Ok(builder.build(&url)?)
