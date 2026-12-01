@@ -894,15 +894,10 @@ mod tests {
         assert_eq!(connections.load(Ordering::SeqCst), 1);
 
         // Retries after the timeout must not reuse the stalled connection.
-        let mut results = Vec::new();
         for _ in 0..3 {
-            results.push(client.get_node_config().await.map_err(|e| e.to_string()));
+            client.get_node_config().await.unwrap();
         }
-        let connections = connections.load(Ordering::SeqCst);
-        println!("{first:?}: connections={connections}, retries={results:?}");
-
-        assert!(results.iter().all(Result::is_ok), "retries: {results:?}");
-        assert_eq!(connections, 2);
+        assert_eq!(connections.load(Ordering::SeqCst), 2);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -972,8 +967,6 @@ mod tests {
             panic!("expected a tonic error");
         };
         let elapsed = started.elapsed();
-        println!("keepalive: {error:?} after {elapsed:?}");
-
         // The unanswered PING closed the connection long before the 20s timeout.
         assert_eq!(error.code(), tonic::Code::Unavailable);
         assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");

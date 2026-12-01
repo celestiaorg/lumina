@@ -15,7 +15,7 @@
 //! together, the channel is replaced only once.
 
 use std::error::Error as StdError;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -36,49 +36,61 @@ const MAX_DEADLINE_SLACK: Duration = Duration::from_millis(100);
 /// request on it times out.
 pub(crate) struct ReconnectChannel {
     shared: Arc<Shared>,
-    /// The channel (and its generation) that this handle sends its next request
-    /// on. Taken in `poll_ready` so that `call` uses the same channel.
-    current: Option<(u64, Channel)>,
+    /// The channel that this handle sends its next request on. Set in
+    /// `poll_ready` so that `call` uses the same channel. The `Arc` identifies
+    /// which shared channel the clone came from.
+    current: Option<(Arc<Channel>, Channel)>,
 }
 
 struct Shared {
     endpoint: Endpoint,
-    state: Mutex<(u64, Channel)>,
+    channel: Mutex<Arc<Channel>>,
 }
 
 impl ReconnectChannel {
     pub(crate) fn new(endpoint: Endpoint) -> Self {
-        let channel = endpoint.connect_lazy();
+        let channel = Arc::new(endpoint.connect_lazy());
         Self {
             shared: Arc::new(Shared {
                 endpoint,
-                state: Mutex::new((0, channel)),
+                channel: Mutex::new(channel),
             }),
             current: None,
         }
     }
-
-    #[cfg(test)]
-    fn generation(&self) -> u64 {
-        self.shared.state.lock().expect("poisoned").0
-    }
 }
 
 impl Shared {
-    fn snapshot(&self) -> (u64, Channel) {
-        self.state.lock().expect("poisoned").clone()
+    fn lock(&self) -> MutexGuard<'_, Arc<Channel>> {
+        // The lock is never held across a panic point that leaves the state
+        // inconsistent, so a poisoned lock is safe to reuse.
+        self.channel.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Replace the channel, unless it was already replaced after `generation`.
-    fn reconnect(&self, generation: u64) {
-        let mut state = self.state.lock().expect("poisoned");
-        if state.0 == generation {
+    fn current(&self) -> (Arc<Channel>, Channel) {
+        let used = self.lock().clone();
+        let channel = (*used).clone();
+        (used, channel)
+    }
+
+    /// Replace the channel, unless another request already replaced `used`.
+    fn reconnect(&self, used: &Arc<Channel>) {
+        // `used` stays alive for this whole call, so a new channel cannot share
+        // its address and the pointer comparisons are reliable.
+        if !Arc::ptr_eq(&self.lock(), used) {
+            return;
+        }
+        // Build without holding the lock, so other requests are not blocked.
+        let channel = Arc::new(self.endpoint.connect_lazy());
+        let mut current = self.lock();
+        if Arc::ptr_eq(&current, used) {
             warn!(
                 "grpc: request to {} timed out, opening a new connection",
                 self.endpoint.uri()
             );
-            *state = (generation + 1, self.endpoint.connect_lazy());
+            *current = channel;
         }
+        // Otherwise a concurrent request replaced it first; drop ours.
     }
 }
 
@@ -97,21 +109,19 @@ impl Service<http::Request<Body>> for ReconnectChannel {
     type Future = BoxFuture<'static, Result<Self::Response, Self::Error>>;
 
     fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        let (_, channel) = self.current.get_or_insert_with(|| self.shared.snapshot());
+        let (_, channel) = self.current.get_or_insert_with(|| self.shared.current());
         channel.poll_ready(cx)
     }
 
     fn call(&mut self, request: http::Request<Body>) -> Self::Future {
-        // Callers must call `poll_ready` first (the inner tower buffer requires
-        // it), which stores the channel to use in `current`.
-        let (generation, mut channel) = self
+        let (used, mut channel) = self
             .current
             .take()
-            .unwrap_or_else(|| self.shared.snapshot());
+            .expect("poll_ready must be called before call");
 
         let mut guard = TimeoutGuard {
             shared: self.shared.clone(),
-            generation,
+            used,
             // A very long timeout (e.g. `Duration::MAX`) has no deadline.
             deadline: grpc_timeout(&request).and_then(|timeout| {
                 Instant::now().checked_add(timeout - (timeout / 10).min(MAX_DEADLINE_SLACK))
@@ -134,7 +144,7 @@ impl Service<http::Request<Body>> for ReconnectChannel {
                 Err(error) => {
                     guard.disarm();
                     if is_timeout(&error) {
-                        guard.shared.reconnect(guard.generation);
+                        guard.shared.reconnect(&guard.used);
                     }
                     Err(error)
                 }
@@ -144,7 +154,7 @@ impl Service<http::Request<Body>> for ReconnectChannel {
 }
 
 /// A response body that keeps the request's [`TimeoutGuard`] armed until the
-/// body ends or fails.
+/// body ends, fails, or delivers its trailers.
 struct GuardedBody {
     body: Body,
     guard: TimeoutGuard,
@@ -160,8 +170,12 @@ impl http_body::Body for GuardedBody {
     ) -> Poll<Option<Result<http_body::Frame<Self::Data>, Self::Error>>> {
         let this = &mut *self;
         let frame = std::pin::Pin::new(&mut this.body).poll_frame(cx);
-        if let Poll::Ready(None | Some(Err(_))) = frame {
-            this.guard.disarm();
+        match &frame {
+            // tonic stops reading a unary response at the trailers, without
+            // polling the body to its end, so trailers also complete it.
+            Poll::Ready(None | Some(Err(_))) => this.guard.disarm(),
+            Poll::Ready(Some(Ok(frame))) if frame.is_trailers() => this.guard.disarm(),
+            _ => {}
         }
         frame
     }
@@ -179,7 +193,8 @@ impl http_body::Body for GuardedBody {
 /// the caller's own timeout, after its deadline and before it completed.
 struct TimeoutGuard {
     shared: Arc<Shared>,
-    generation: u64,
+    /// The shared channel that the request was sent on.
+    used: Arc<Channel>,
     deadline: Option<Instant>,
     done: bool,
 }
@@ -198,7 +213,7 @@ impl Drop for TimeoutGuard {
                 .deadline
                 .is_some_and(|deadline| Instant::now() >= deadline)
         {
-            self.shared.reconnect(self.generation);
+            self.shared.reconnect(&self.used);
         }
     }
 }
@@ -238,6 +253,23 @@ fn grpc_timeout<B>(request: &http::Request<B>) -> Option<Duration> {
 mod tests {
     use super::*;
 
+    fn test_channel() -> ReconnectChannel {
+        ReconnectChannel::new(Endpoint::from_static("http://127.0.0.1:1"))
+    }
+
+    fn guard(channel: &ReconnectChannel, deadline: Option<Instant>) -> TimeoutGuard {
+        TimeoutGuard {
+            shared: channel.shared.clone(),
+            used: channel.shared.current().0,
+            deadline,
+            done: false,
+        }
+    }
+
+    fn is_current(channel: &ReconnectChannel, used: &Arc<Channel>) -> bool {
+        Arc::ptr_eq(&channel.shared.current().0, used)
+    }
+
     fn request_with_timeout(value: &str) -> http::Request<()> {
         http::Request::builder()
             .header("grpc-timeout", value)
@@ -271,7 +303,8 @@ mod tests {
 
     #[tokio::test]
     async fn huge_timeout_does_not_panic() {
-        let mut channel = ReconnectChannel::new(Endpoint::from_static("http://127.0.0.1:1"));
+        let mut channel = test_channel();
+        let first = channel.shared.current().0;
         let request = http::Request::builder()
             .header("grpc-timeout", "99999999H")
             .body(Body::empty())
@@ -280,44 +313,68 @@ mod tests {
             .await
             .unwrap();
         drop(channel.call(request));
-        assert_eq!(channel.generation(), 0);
+        assert!(is_current(&channel, &first));
     }
 
     #[tokio::test]
-    async fn reconnects_once_per_generation() {
-        let channel = ReconnectChannel::new(Endpoint::from_static("http://127.0.0.1:1"));
-        assert_eq!(channel.generation(), 0);
+    async fn reconnects_once_per_channel() {
+        let channel = test_channel();
+        let first = channel.shared.current().0;
 
-        // Several requests on generation 0 time out together: one rebuild.
-        channel.shared.reconnect(0);
-        channel.shared.reconnect(0);
-        assert_eq!(channel.generation(), 1);
+        // Several requests on the first channel time out together: one rebuild.
+        channel.shared.reconnect(&first);
+        let second = channel.shared.current().0;
+        assert!(!Arc::ptr_eq(&first, &second));
+        channel.shared.reconnect(&first);
+        assert!(is_current(&channel, &second));
 
-        // A late timeout from generation 0 does not replace generation 1.
-        channel.shared.reconnect(0);
-        assert_eq!(channel.generation(), 1);
+        channel.shared.reconnect(&second);
+        assert!(!is_current(&channel, &second));
+    }
 
-        channel.shared.reconnect(1);
-        assert_eq!(channel.generation(), 2);
+    #[tokio::test]
+    async fn body_finished_by_trailers_does_not_reconnect() {
+        use http_body_util::BodyExt;
+
+        let channel = test_channel();
+        let first = channel.shared.current().0;
+        let mut trailers = http::HeaderMap::new();
+        trailers.insert("grpc-status", "0".parse().unwrap());
+        let frames = futures::stream::iter([
+            Ok::<_, std::convert::Infallible>(http_body::Frame::data(bytes::Bytes::from_static(
+                b"msg",
+            ))),
+            Ok(http_body::Frame::trailers(trailers)),
+        ]);
+        let mut body = GuardedBody {
+            body: Body::new(http_body_util::StreamBody::new(frames)),
+            guard: guard(&channel, Some(Instant::now())),
+        };
+
+        // Like tonic for a unary call: read the message and the trailers, then
+        // drop the body without polling it to the end.
+        assert!(body.frame().await.unwrap().unwrap().is_data());
+        assert!(body.frame().await.unwrap().unwrap().is_trailers());
+        drop(body);
+
+        assert!(is_current(&channel, &first));
     }
 
     #[tokio::test]
     async fn dropped_request_reconnects_only_after_deadline() {
-        let channel = ReconnectChannel::new(Endpoint::from_static("http://127.0.0.1:1"));
-        let guard = |deadline| TimeoutGuard {
-            shared: channel.shared.clone(),
-            generation: channel.generation(),
-            deadline,
-            done: false,
-        };
+        let channel = test_channel();
+        let first = channel.shared.current().0;
 
         // Cancelled before the deadline (or with no deadline): keep the channel.
-        drop(guard(Some(Instant::now() + Duration::from_secs(60))));
-        drop(guard(None));
-        assert_eq!(channel.generation(), 0);
+        drop(guard(
+            &channel,
+            Some(Instant::now() + Duration::from_secs(60)),
+        ));
+        drop(guard(&channel, None));
+        assert!(is_current(&channel, &first));
 
         // Dropped after the deadline: the caller timed out, replace it.
-        drop(guard(Some(Instant::now())));
-        assert_eq!(channel.generation(), 1);
+        drop(guard(&channel, Some(Instant::now())));
+        assert!(!is_current(&channel, &first));
     }
 }
