@@ -919,6 +919,29 @@ mod tests {
         timed_out_call_moves_to_new_connection(crate::test_utils::FirstConnection::BlackHole).await;
     }
 
+    /// A request that times out on a stalled endpoint must fail over to the
+    /// next endpoint, whichever timer fires first: our local timeout
+    /// (`DeadlineExceeded`) or tonic's `grpc-timeout` layer (`Cancelled`).
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn timeout_fails_over_to_next_endpoint() {
+        use std::sync::atomic::Ordering;
+
+        use crate::test_utils::{FirstConnection, spawn_stalling_grpc_server};
+
+        let (stalled, _) = spawn_stalling_grpc_server(FirstConnection::StallResponses).await;
+        let (healthy, healthy_connections) =
+            spawn_stalling_grpc_server(FirstConnection::Answer).await;
+        let client = GrpcClientBuilder::new()
+            .urls([format!("http://{stalled}"), format!("http://{healthy}")])
+            .timeout(Duration::from_millis(200))
+            .build()
+            .unwrap();
+
+        client.get_node_config().await.unwrap();
+        assert_eq!(healthy_connections.load(Ordering::SeqCst), 1);
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn concurrent_timeouts_reconnect_once() {

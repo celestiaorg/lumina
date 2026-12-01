@@ -232,6 +232,8 @@ mod imp {
         StallResponses,
         /// Serve HTTP/2 and send response headers, but never send the body.
         StallBody,
+        /// Answer every request, like later connections do.
+        Answer,
     }
 
     /// Spawns a plain-text (h2c) gRPC server that stalls its first connection
