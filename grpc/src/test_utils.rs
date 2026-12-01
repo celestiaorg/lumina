@@ -230,6 +230,8 @@ mod imp {
         BlackHole,
         /// Serve HTTP/2 (so PINGs are answered), but never answer a request.
         StallResponses,
+        /// Serve HTTP/2 and send response headers, but never send the body.
+        StallBody,
     }
 
     /// Spawns a plain-text (h2c) gRPC server that stalls its first connection
@@ -266,6 +268,7 @@ mod imp {
                     continue;
                 }
                 let stall = conn_no == 1 && first == FirstConnection::StallResponses;
+                let stall_body = conn_no == 1 && first == FirstConnection::StallBody;
 
                 tokio::spawn(async move {
                     let service = service_fn(move |_req: Request<Incoming>| async move {
@@ -286,10 +289,14 @@ mod imp {
 
                         let mut trailers = hyper::HeaderMap::new();
                         trailers.insert("grpc-status", "0".parse().unwrap());
-                        let frames = futures::stream::iter([
-                            Ok::<_, Infallible>(Frame::data(Bytes::from(data))),
-                            Ok(Frame::trailers(trailers)),
-                        ]);
+                        let frames: futures::stream::BoxStream<'static, _> = if stall_body {
+                            Box::pin(futures::stream::pending())
+                        } else {
+                            Box::pin(futures::stream::iter([
+                                Ok::<_, Infallible>(Frame::data(Bytes::from(data))),
+                                Ok(Frame::trailers(trailers)),
+                            ]))
+                        };
 
                         let resp = Response::builder()
                             .header("content-type", "application/grpc")

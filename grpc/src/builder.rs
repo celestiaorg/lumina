@@ -914,6 +914,12 @@ mod tests {
 
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
+    async fn timeout_reconnects_when_response_body_stalls() {
+        timed_out_call_moves_to_new_connection(crate::test_utils::FirstConnection::StallBody).await;
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
     async fn timeout_reconnects_when_connection_black_holed() {
         timed_out_call_moves_to_new_connection(crate::test_utils::FirstConnection::BlackHole).await;
     }

@@ -20,6 +20,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use futures::future::BoxFuture;
+use http_body::Body as _;
 use tokio::time::Instant;
 use tonic::body::Body;
 use tonic::codegen::Service;
@@ -120,23 +121,74 @@ impl Service<http::Request<Body>> for ReconnectChannel {
         let response = channel.call(request);
 
         Box::pin(async move {
-            let result = response.await;
-            guard.done = true;
-            if result.as_ref().is_err_and(is_timeout) {
-                guard.shared.reconnect(guard.generation);
+            match response.await {
+                // The server can stall after the headers too, so the guard
+                // stays armed until the body ends.
+                Ok(response) if !response.body().is_end_stream() => {
+                    Ok(response.map(|body| Body::new(GuardedBody { body, guard })))
+                }
+                Ok(response) => {
+                    guard.disarm();
+                    Ok(response)
+                }
+                Err(error) => {
+                    guard.disarm();
+                    if is_timeout(&error) {
+                        guard.shared.reconnect(guard.generation);
+                    }
+                    Err(error)
+                }
             }
-            result
         })
     }
 }
 
-/// Replaces the channel if a request is dropped (by the caller's own timeout)
-/// after its deadline, before the channel returned a response.
+/// A response body that keeps the request's [`TimeoutGuard`] armed until the
+/// body ends or fails.
+struct GuardedBody {
+    body: Body,
+    guard: TimeoutGuard,
+}
+
+impl http_body::Body for GuardedBody {
+    type Data = bytes::Bytes;
+    type Error = tonic::Status;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<http_body::Frame<Self::Data>, Self::Error>>> {
+        let this = &mut *self;
+        let frame = std::pin::Pin::new(&mut this.body).poll_frame(cx);
+        if let Poll::Ready(None | Some(Err(_))) = frame {
+            this.guard.disarm();
+        }
+        frame
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> http_body::SizeHint {
+        self.body.size_hint()
+    }
+}
+
+/// Replaces the channel if a request (or its response body) is dropped, by
+/// the caller's own timeout, after its deadline and before it completed.
 struct TimeoutGuard {
     shared: Arc<Shared>,
     generation: u64,
     deadline: Option<Instant>,
     done: bool,
+}
+
+impl TimeoutGuard {
+    /// The request completed: don't reconnect when the guard is dropped.
+    fn disarm(&mut self) {
+        self.done = true;
+    }
 }
 
 impl Drop for TimeoutGuard {
