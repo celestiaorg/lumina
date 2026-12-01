@@ -390,10 +390,17 @@ mod native {
         request_timeout: Option<Duration>,
     ) -> Result<HttpClientBuilder, Error> {
         let headers = build_headers(auth_token)?;
-        // TCP keepalive finds idle connections whose peer is gone. It does not
-        // help while a request is waiting for its response (the OS then uses
-        // retransmission timeouts instead), so `HttpReconnectClient` handles
-        // that case. jsonrpsee 0.26 has no option for HTTP/2 PING keepalive.
+        // TCP keepalive covers idle pooled connections. A NAT or load balancer
+        // can drop an idle flow without a reset (for example, AWS NLB after
+        // 350 s). Without keepalive, the next request reuses that connection
+        // and waits for the full request timeout. With these settings the OS
+        // closes it after about 60 s idle, and the next request dials a new
+        // connection at once.
+        //
+        // Keepalive does not cover a connection that stalls while a request
+        // waits for its response: the OS then uses retransmission timeouts,
+        // which take many minutes. `HttpReconnectClient` covers that case.
+        // jsonrpsee 0.26 has no option for HTTP/2 PING keepalive.
         let mut builder = HttpClientBuilder::default()
             .max_response_size(MAX_RESPONSE_SIZE as u32)
             .set_headers(headers)
