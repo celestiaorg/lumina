@@ -20,6 +20,7 @@ mod native {
     use http::{HeaderValue, header};
     use jsonrpsee::core::ClientError;
     use jsonrpsee::core::client::{BatchResponse, ClientT, Subscription, SubscriptionClientT};
+    use jsonrpsee::core::http_helpers::HttpError;
     use jsonrpsee::core::params::BatchRequestBuilder;
     use jsonrpsee::core::traits::ToRpcParams;
     use jsonrpsee::http_client::transport::Error as HttpTransportError;
@@ -253,8 +254,8 @@ mod native {
     /// timeout or a connection-level transport error, this wrapper replaces
     /// the inner client, and the next request dials a new connection.
     /// Requests that are already in flight keep their reference to the old
-    /// client and finish normally. Many failures from the same client cause
-    /// only one rebuild.
+    /// client and finish normally. Many failures from the same client replace
+    /// it only once.
     pub struct HttpReconnectClient<C> {
         inner: std::sync::Mutex<Arc<C>>,
         build: HttpBuildFn<C>,
@@ -298,22 +299,27 @@ mod native {
         }
 
         fn reconnect(&self, used: &Arc<C>, err: &ClientError) {
-            let mut inner = self.lock_inner();
-            // `used` is still alive here, so a new client cannot share its
-            // address and the pointer comparison is reliable.
-            if !Arc::ptr_eq(&inner, used) {
+            // `used` stays alive for this whole call, so a new client cannot
+            // share its address and the pointer comparisons are reliable.
+            if !Arc::ptr_eq(&self.current(), used) {
                 // Another call already replaced this client.
                 return;
             }
-            match (self.build)() {
-                Ok(client) => {
-                    *inner = Arc::new(client);
-                    debug!("rebuilt http client after error: {err}");
-                }
+            // Build without holding the lock, so other requests are not
+            // blocked while the TLS config is created.
+            let client = match (self.build)() {
+                Ok(client) => Arc::new(client),
                 Err(build_err) => {
                     warn!("failed to rebuild http client after error ({err}): {build_err}");
+                    return;
                 }
+            };
+            let mut inner = self.lock_inner();
+            if Arc::ptr_eq(&inner, used) {
+                *inner = client;
+                debug!("rebuilt http client after error: {err}");
             }
+            // Otherwise a concurrent call replaced it first; drop ours.
         }
 
         async fn notification<Params>(
@@ -343,14 +349,19 @@ mod native {
     /// Returns true if `err` means the HTTP connection may be unusable.
     ///
     /// A timeout or a network/protocol error does. A response with an error
-    /// status, or a request that is too large, does not: the connection
-    /// works, so a new one would not help.
+    /// status, a request or response that is too large, or a response body
+    /// that is not JSON does not: the connection works, so a new one would
+    /// not help.
     fn should_reconnect_http(err: &ClientError) -> bool {
         match err {
             ClientError::RequestTimeout => true,
             ClientError::Transport(err) => !matches!(
                 err.downcast_ref::<HttpTransportError>(),
-                Some(HttpTransportError::Rejected { .. } | HttpTransportError::RequestTooLarge)
+                Some(
+                    HttpTransportError::Rejected { .. }
+                        | HttpTransportError::RequestTooLarge
+                        | HttpTransportError::Http(HttpError::TooLarge | HttpError::Malformed)
+                )
             ),
             _ => false,
         }
@@ -518,6 +529,7 @@ mod native {
         use tokio::join;
         use tokio::sync::Barrier;
 
+        use jsonrpsee::core::http_helpers::HttpError;
         use jsonrpsee::http_client::HttpClient;
         use jsonrpsee::http_client::transport::Error as HttpTransportError;
         use tokio::sync::Notify;
@@ -770,7 +782,9 @@ mod native {
 
         /// Fake HTTP client. The method name selects the behavior:
         /// `"timeout"` fails with a request timeout, `"rejected"` fails with
-        /// an HTTP 503, `"slow"` waits for `release` and then succeeds, and
+        /// an HTTP 503, `"too_large"` and `"malformed"` fail as if the
+        /// response body was too large or not JSON, `"slow"` waits for
+        /// `release` and then succeeds, and
         /// any other method succeeds at once. Each result is the id of the
         /// client that served the call.
         struct FakeHttpClient {
@@ -811,6 +825,12 @@ mod native {
                         }
                         "rejected" => Err(ClientError::Transport(Box::new(
                             HttpTransportError::Rejected { status_code: 503 },
+                        ))),
+                        "too_large" => Err(ClientError::Transport(Box::new(
+                            HttpTransportError::Http(HttpError::TooLarge),
+                        ))),
+                        "malformed" => Err(ClientError::Transport(Box::new(
+                            HttpTransportError::Http(HttpError::Malformed),
                         ))),
                         "slow" => {
                             self.release.notified().await;
@@ -881,16 +901,18 @@ mod native {
         }
 
         #[tokio::test]
-        async fn http_rejected_status_keeps_client() {
+        async fn http_errors_from_working_connection_keep_client() {
             let (build, build_count) = fake_http_factory(None, Arc::new(Notify::new()));
             let client = HttpReconnectClient::new_with_factory(build).unwrap();
 
-            let err = client
-                .request::<u64, _>("rejected", Vec::<u8>::new())
-                .await
-                .unwrap_err();
-            assert!(matches!(err, ClientError::Transport(_)));
-            assert_eq!(build_count.load(Ordering::SeqCst), 1);
+            for method in ["rejected", "too_large", "malformed"] {
+                let err = client
+                    .request::<u64, _>(method, Vec::<u8>::new())
+                    .await
+                    .unwrap_err();
+                assert!(matches!(err, ClientError::Transport(_)), "{method}");
+                assert_eq!(build_count.load(Ordering::SeqCst), 1, "{method}");
+            }
             assert_eq!(
                 client
                     .request::<u64, _>("ok", Vec::<u8>::new())
@@ -972,27 +994,18 @@ mod native {
             });
             let client = Client::Http(HttpReconnectClient::new_with_factory(build).unwrap());
 
-            // One request plus four retries, like a caller with a retry loop.
-            let mut attempts = Vec::new();
-            for _ in 0..5 {
-                let res = client.request::<u64, _>("test", Vec::<u8>::new()).await;
-                attempts.push((res, server.connections()));
-            }
+            // The first request goes over the stalled connection.
+            let res = client.request::<u64, _>("test", Vec::<u8>::new()).await;
+            assert!(matches!(res, Err(ClientError::RequestTimeout)));
 
-            let summary = format!(
-                "attempts (result, connections accepted so far): {attempts:?}; h2 connections: {}",
-                server.h2_connections()
-            );
-            println!("{summary}");
-            assert!(
-                matches!(attempts[0].0, Err(ClientError::RequestTimeout)),
-                "{summary}"
-            );
-            for (res, _) in &attempts[1..] {
-                assert!(matches!(res, Ok(7)), "{summary}");
+            // Retries go over one new connection.
+            for _ in 0..4 {
+                let res = client.request::<u64, _>("test", Vec::<u8>::new()).await;
+                assert_eq!(res.unwrap(), 7);
             }
-            assert_eq!(server.connections(), 2, "{summary}");
-            assert_eq!(server.h2_connections(), 2, "{summary}");
+            assert_eq!(server.connections(), 2);
+            // Both connections used HTTP/2, like the production failure.
+            assert_eq!(server.h2_connections(), 2);
         }
     }
 
