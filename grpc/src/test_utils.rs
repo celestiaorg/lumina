@@ -221,6 +221,93 @@ mod imp {
 
         (addr, handle)
     }
+
+    /// How [`spawn_stalling_grpc_server`] treats its first accepted connection.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum FirstConnection {
+        /// Hold the TCP socket open but never read or write it. Requests and
+        /// HTTP/2 PINGs are never answered (a black-holed path).
+        BlackHole,
+        /// Serve HTTP/2 (so PINGs are answered), but never answer a request.
+        StallResponses,
+    }
+
+    /// Spawns a plain-text (h2c) gRPC server that stalls its first connection
+    /// (see [`FirstConnection`]) and answers every request on later connections
+    /// with an empty `cosmos.base.node.v1beta1.ConfigResponse`.
+    ///
+    /// Returns the address and a counter of accepted TCP connections.
+    pub async fn spawn_stalling_grpc_server(
+        first: FirstConnection,
+    ) -> (SocketAddr, Arc<std::sync::atomic::AtomicUsize>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        use celestia_proto::cosmos::base::node::v1beta1::ConfigResponse;
+        use http_body_util::StreamBody;
+        use hyper::body::Frame;
+        use prost::Message;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let connections = Arc::new(AtomicUsize::new(0));
+
+        let counter = connections.clone();
+        tokio::spawn(async move {
+            // Sockets of black-holed connections are kept here so they stay open.
+            let mut held = Vec::new();
+            loop {
+                let Ok((stream, _)) = listener.accept().await else {
+                    break;
+                };
+                let conn_no = counter.fetch_add(1, Ordering::SeqCst) + 1;
+
+                if conn_no == 1 && first == FirstConnection::BlackHole {
+                    held.push(stream);
+                    continue;
+                }
+                let stall = conn_no == 1 && first == FirstConnection::StallResponses;
+
+                tokio::spawn(async move {
+                    let service = service_fn(move |_req: Request<Incoming>| async move {
+                        if stall {
+                            std::future::pending::<()>().await;
+                        }
+
+                        let msg = ConfigResponse {
+                            pruning_keep_recent: "0".into(),
+                            pruning_interval: "0".into(),
+                            ..Default::default()
+                        }
+                        .encode_to_vec();
+                        let mut data = Vec::with_capacity(5 + msg.len());
+                        data.push(0);
+                        data.extend_from_slice(&(msg.len() as u32).to_be_bytes());
+                        data.extend_from_slice(&msg);
+
+                        let mut trailers = hyper::HeaderMap::new();
+                        trailers.insert("grpc-status", "0".parse().unwrap());
+                        let frames = futures::stream::iter([
+                            Ok::<_, Infallible>(Frame::data(Bytes::from(data))),
+                            Ok(Frame::trailers(trailers)),
+                        ]);
+
+                        let resp = Response::builder()
+                            .header("content-type", "application/grpc")
+                            .body(StreamBody::new(frames))
+                            .unwrap();
+                        Ok::<_, Infallible>(resp)
+                    });
+
+                    let _ = ServerBuilder::new(TokioExecutor::new())
+                        .http2_only()
+                        .serve_connection(TokioIo::new(stream), service)
+                        .await;
+                });
+            }
+        });
+
+        (addr, connections)
+    }
 }
 
 #[cfg(target_arch = "wasm32")]

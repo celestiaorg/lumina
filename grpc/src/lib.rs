@@ -10,6 +10,8 @@ pub mod grpc;
 #[cfg(all(target_arch = "wasm32", feature = "wasm-bindgen"))]
 mod js_client;
 mod multi_account_tx;
+#[cfg(not(target_arch = "wasm32"))]
+mod reconnect;
 pub mod signer;
 #[cfg(test)]
 mod test_utils;
