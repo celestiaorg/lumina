@@ -13,6 +13,10 @@
 //! requests on the same channel time out together, the channel is replaced only
 //! once.
 //!
+//! A caller that drops the request future itself (its own shorter timeout, or
+//! `select!`) triggers neither, so its retries can keep using a stalled
+//! connection. Users should rely on the client's `timeout` setting instead.
+//!
 //! Optional HTTP/2 keepalive (configured on the endpoint) can detect a
 //! connection that does not answer PINGs, but not one that answers PINGs and
 //! stalls responses, for example when the peer's flow-control window is used up.
@@ -87,28 +91,20 @@ impl Shared {
 
     /// Replace the channel, unless another request already replaced `used`.
     fn reconnect(&self, used: &Arc<Channel>) {
-        // `used` stays alive for this whole call, so a new channel cannot share
-        // its address and the pointer comparisons are reliable.
-        if !Arc::ptr_eq(&self.lock(), used) {
-            return;
-        }
-        // Build without holding the lock, so other requests are not blocked.
-        let channel = Arc::new(self.endpoint.connect_lazy());
-        let replaced = {
+        {
             let mut current = self.lock();
-            let replaced = Arc::ptr_eq(&current, used);
-            if replaced {
-                *current = channel;
+            if !Arc::ptr_eq(&current, used) {
+                // Another request already replaced it.
+                return;
             }
-            // Otherwise a concurrent request replaced it first; drop ours.
-            replaced
-        };
-        if replaced {
-            warn!(
-                "grpc: request to {} timed out, opening a new connection",
-                self.endpoint.uri()
-            );
+            // `connect_lazy` does no I/O and no TLS setup, so it can run under
+            // the lock.
+            *current = Arc::new(self.endpoint.connect_lazy());
         }
+        warn!(
+            "grpc: request to {} timed out, opening a new connection",
+            self.endpoint.uri()
+        );
     }
 }
 
@@ -160,15 +156,6 @@ fn is_timeout(error: &tonic::transport::Error) -> bool {
         source = error.source();
     }
     false
-}
-
-#[cfg(test)]
-pub(crate) fn transport_metadata(
-    channel: &ReconnectChannel,
-    url: String,
-) -> crate::boxed::TransportMetadata {
-    crate::boxed::TransportMetadata::with_url_and_context(url, Default::default())
-        .with_reconnect(channel.reconnect_hook())
 }
 
 #[cfg(test)]
