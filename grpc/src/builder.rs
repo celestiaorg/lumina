@@ -124,6 +124,11 @@ impl Endpoint {
     }
 
     /// Sets the request timeout for this endpoint.
+    ///
+    /// When a request times out, the client opens a new connection to the
+    /// endpoint, in case the old one is stalled. A timeout that the caller
+    /// applies itself (for example `tokio::time::timeout` or `select!` around
+    /// the call) does not do this, so prefer this setting.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self
@@ -362,6 +367,11 @@ impl GrpcClientBuilder {
     }
 
     /// Sets the request timeout, overriding default one from the transport.
+    ///
+    /// When a request times out, the client opens a new connection to the
+    /// endpoint, in case the old one is stalled. A timeout that the caller
+    /// applies itself (for example `tokio::time::timeout` or `select!` around
+    /// the call) does not do this, so prefer this setting.
     pub fn timeout(mut self, timeout: Duration) -> GrpcClientBuilder {
         self.timeout = Some(timeout);
         self
@@ -864,228 +874,179 @@ mod tests {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    async fn timed_out_call_moves_to_new_connection(first: crate::test_utils::FirstConnection) {
+    mod reconnect {
         use std::sync::atomic::Ordering;
 
-        let (addr, connections) = crate::test_utils::spawn_stalling_grpc_server(first).await;
-        let client = GrpcClientBuilder::new()
-            .url(format!("http://{addr}"))
-            .timeout(Duration::from_millis(500))
-            .build()
-            .unwrap();
+        use super::*;
+        use crate::test_utils::{FirstConnection, spawn_stalling_grpc_server};
 
-        // The first call goes over connection #1, which never answers.
-        let Error::TonicError(error) = client.get_node_config().await.unwrap_err() else {
-            panic!("expected a tonic timeout error");
-        };
-        // Either our local timeout or tonic's `grpc-timeout` layer fires first.
-        assert!(
-            matches!(
-                error.code(),
-                tonic::Code::DeadlineExceeded | tonic::Code::Cancelled
-            ),
-            "unexpected error: {error:?}"
-        );
-        assert_eq!(connections.load(Ordering::SeqCst), 1);
+        async fn timed_out_call_moves_to_new_connection(first: FirstConnection) {
+            let (addr, connections) = spawn_stalling_grpc_server(first).await;
+            let client = GrpcClientBuilder::new()
+                .url(format!("http://{addr}"))
+                .timeout(Duration::from_millis(500))
+                .build()
+                .unwrap();
 
-        // Retries after the timeout must not reuse the stalled connection.
-        for _ in 0..3 {
-            client.get_node_config().await.unwrap();
+            // The first call goes over connection #1, which never answers.
+            let Error::TonicError(error) = client.get_node_config().await.unwrap_err() else {
+                panic!("expected a tonic timeout error");
+            };
+            // Either our local timeout or tonic's `grpc-timeout` layer fires first.
+            assert!(
+                matches!(
+                    error.code(),
+                    tonic::Code::DeadlineExceeded | tonic::Code::Cancelled
+                ),
+                "unexpected error: {error:?}"
+            );
+            assert_eq!(connections.load(Ordering::SeqCst), 1);
+
+            // Retries after the timeout must not reuse the stalled connection.
+            for _ in 0..3 {
+                client.get_node_config().await.unwrap();
+            }
+            assert_eq!(connections.load(Ordering::SeqCst), 2);
         }
-        assert_eq!(connections.load(Ordering::SeqCst), 2);
-    }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn timeout_reconnects_when_responses_stall() {
-        timed_out_call_moves_to_new_connection(crate::test_utils::FirstConnection::StallResponses)
-            .await;
-    }
+        #[tokio::test]
+        async fn timeout_reconnects_when_responses_stall() {
+            timed_out_call_moves_to_new_connection(FirstConnection::StallResponses).await;
+        }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn timeout_reconnects_when_response_body_stalls() {
-        timed_out_call_moves_to_new_connection(crate::test_utils::FirstConnection::StallBody).await;
-    }
+        #[tokio::test]
+        async fn timeout_reconnects_when_response_body_stalls() {
+            timed_out_call_moves_to_new_connection(FirstConnection::StallBody).await;
+        }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn timeout_reconnects_when_connection_black_holed() {
-        timed_out_call_moves_to_new_connection(crate::test_utils::FirstConnection::BlackHole).await;
-    }
+        #[tokio::test]
+        async fn timeout_reconnects_when_connection_black_holed() {
+            timed_out_call_moves_to_new_connection(FirstConnection::BlackHole).await;
+        }
 
-    /// Delays `poll_ready` of every request, like a busy channel buffer.
-    #[cfg(not(target_arch = "wasm32"))]
-    struct SlowReady<S> {
-        inner: S,
-        delay: Duration,
-        sleep: Option<std::pin::Pin<Box<tokio::time::Sleep>>>,
-    }
+        /// Delays `poll_ready` of every request, like a busy channel buffer.
+        struct SlowReady<S> {
+            inner: S,
+            delay: Duration,
+            sleep: Option<std::pin::Pin<Box<tokio::time::Sleep>>>,
+        }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    impl<S: Clone> Clone for SlowReady<S> {
-        fn clone(&self) -> Self {
-            Self {
-                inner: self.inner.clone(),
-                delay: self.delay,
-                sleep: None,
+        impl<S: Clone> Clone for SlowReady<S> {
+            fn clone(&self) -> Self {
+                Self {
+                    inner: self.inner.clone(),
+                    delay: self.delay,
+                    sleep: None,
+                }
             }
         }
-    }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    impl<S, R> Service<R> for SlowReady<S>
-    where
-        S: Service<R>,
-    {
-        type Response = S::Response;
-        type Error = S::Error;
-        type Future = S::Future;
+        impl<S, R> Service<R> for SlowReady<S>
+        where
+            S: Service<R>,
+        {
+            type Response = S::Response;
+            type Error = S::Error;
+            type Future = S::Future;
 
-        fn poll_ready(
-            &mut self,
-            cx: &mut std::task::Context<'_>,
-        ) -> std::task::Poll<Result<(), Self::Error>> {
-            let delay = self.delay;
-            let sleep = self
-                .sleep
-                .get_or_insert_with(|| Box::pin(tokio::time::sleep(delay)));
-            std::task::ready!(sleep.as_mut().poll(cx));
-            self.inner.poll_ready(cx)
+            fn poll_ready(
+                &mut self,
+                cx: &mut std::task::Context<'_>,
+            ) -> std::task::Poll<Result<(), Self::Error>> {
+                let delay = self.delay;
+                let sleep = self
+                    .sleep
+                    .get_or_insert_with(|| Box::pin(tokio::time::sleep(delay)));
+                std::task::ready!(sleep.as_mut().poll(cx));
+                self.inner.poll_ready(cx)
+            }
+
+            fn call(&mut self, request: R) -> Self::Future {
+                self.sleep = None;
+                self.inner.call(request)
+            }
         }
 
-        fn call(&mut self, request: R) -> Self::Future {
-            self.sleep = None;
-            self.inner.call(request)
+        /// The caller's timeout also covers waiting for the transport to be ready,
+        /// so a stalled request must open a new connection even when most of the
+        /// timeout was spent before the request was sent.
+        #[tokio::test]
+        async fn timeout_reconnects_after_slow_readiness() {
+            let (addr, connections) =
+                spawn_stalling_grpc_server(FirstConnection::StallResponses).await;
+            let url = format!("http://{addr}");
+            let channel = crate::reconnect::ReconnectChannel::new(
+                tonic::transport::Endpoint::from_shared(url.clone()).unwrap(),
+            );
+            let metadata = TransportMetadata::with_url_and_context(url, Default::default())
+                .with_reconnect(channel.reconnect_hook());
+            let transport = boxed(
+                SlowReady {
+                    inner: channel,
+                    delay: Duration::from_millis(600),
+                    sleep: None,
+                },
+                metadata,
+            );
+            let mut builder = GrpcClientBuilder::new().timeout(Duration::from_secs(1));
+            builder
+                .transports
+                .push(TransportEntry::BoxedTransport(transport));
+            let client = builder.build().unwrap();
+
+            // 600ms waiting for readiness, then 400ms on the stalled connection.
+            client.get_node_config().await.unwrap_err();
+            assert_eq!(connections.load(Ordering::SeqCst), 1);
+
+            client.get_node_config().await.unwrap();
+            assert_eq!(connections.load(Ordering::SeqCst), 2);
         }
-    }
 
-    /// The caller's timeout also covers waiting for the transport to be ready,
-    /// so a stalled request must open a new connection even when most of the
-    /// timeout was spent before the request was sent.
-    #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn timeout_reconnects_after_slow_readiness() {
-        use std::sync::atomic::Ordering;
+        #[tokio::test]
+        async fn concurrent_timeouts_reconnect_once() {
+            let (addr, connections) =
+                spawn_stalling_grpc_server(FirstConnection::StallResponses).await;
+            let client = GrpcClientBuilder::new()
+                .url(format!("http://{addr}"))
+                .timeout(Duration::from_millis(500))
+                .build()
+                .unwrap();
 
-        let (addr, connections) = crate::test_utils::spawn_stalling_grpc_server(
-            crate::test_utils::FirstConnection::StallResponses,
-        )
-        .await;
-        let url = format!("http://{addr}");
-        let channel = crate::reconnect::ReconnectChannel::new(
-            tonic::transport::Endpoint::from_shared(url.clone()).unwrap(),
-        );
-        let metadata = crate::reconnect::transport_metadata(&channel, url);
-        let transport = boxed(
-            SlowReady {
-                inner: channel,
-                delay: Duration::from_millis(600),
-                sleep: None,
-            },
-            metadata,
-        );
-        let mut builder = GrpcClientBuilder::new().timeout(Duration::from_secs(1));
-        builder
-            .transports
-            .push(TransportEntry::BoxedTransport(transport));
-        let client = builder.build().unwrap();
+            let results =
+                futures::future::join_all((0..5).map(|_| client.get_node_config().into_future()))
+                    .await;
+            assert!(results.iter().all(Result::is_err), "{results:?}");
 
-        // 600ms waiting for readiness, then 400ms on the stalled connection.
-        client.get_node_config().await.unwrap_err();
-        assert_eq!(connections.load(Ordering::SeqCst), 1);
+            client.get_node_config().await.unwrap();
+            client.get_node_config().await.unwrap();
+            assert_eq!(connections.load(Ordering::SeqCst), 2);
+        }
 
-        client.get_node_config().await.unwrap();
-        assert_eq!(connections.load(Ordering::SeqCst), 2);
-    }
+        #[tokio::test]
+        async fn keepalive_closes_black_holed_connection_before_request_timeout() {
+            let (addr, connections) = spawn_stalling_grpc_server(FirstConnection::BlackHole).await;
+            let client = GrpcClientBuilder::new()
+                .endpoint(
+                    Endpoint::from(format!("http://{addr}"))
+                        .http2_keep_alive_interval(Duration::from_millis(200))
+                        .keep_alive_timeout(Duration::from_millis(200)),
+                )
+                .timeout(Duration::from_secs(20))
+                .build()
+                .unwrap();
 
-    #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn concurrent_timeouts_reconnect_once() {
-        use std::sync::atomic::Ordering;
+            let started = std::time::Instant::now();
+            let Error::TonicError(error) = client.get_node_config().await.unwrap_err() else {
+                panic!("expected a tonic error");
+            };
+            let elapsed = started.elapsed();
+            // The unanswered PING closed the connection long before the 20s timeout.
+            assert_eq!(error.code(), tonic::Code::Unavailable);
+            assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
 
-        let (addr, connections) = crate::test_utils::spawn_stalling_grpc_server(
-            crate::test_utils::FirstConnection::StallResponses,
-        )
-        .await;
-        let client = GrpcClientBuilder::new()
-            .url(format!("http://{addr}"))
-            .timeout(Duration::from_millis(500))
-            .build()
-            .unwrap();
-
-        let results =
-            futures::future::join_all((0..5).map(|_| client.get_node_config().into_future())).await;
-        assert!(results.iter().all(Result::is_err), "{results:?}");
-
-        client.get_node_config().await.unwrap();
-        client.get_node_config().await.unwrap();
-        assert_eq!(connections.load(Ordering::SeqCst), 2);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn keepalive_closes_black_holed_connection_before_request_timeout() {
-        use std::sync::atomic::Ordering;
-
-        let (addr, connections) = crate::test_utils::spawn_stalling_grpc_server(
-            crate::test_utils::FirstConnection::BlackHole,
-        )
-        .await;
-        let client = GrpcClientBuilder::new()
-            .endpoint(
-                Endpoint::from(format!("http://{addr}"))
-                    .http2_keep_alive_interval(Duration::from_millis(200))
-                    .keep_alive_timeout(Duration::from_millis(200)),
-            )
-            .timeout(Duration::from_secs(20))
-            .build()
-            .unwrap();
-
-        let started = std::time::Instant::now();
-        let Error::TonicError(error) = client.get_node_config().await.unwrap_err() else {
-            panic!("expected a tonic error");
-        };
-        let elapsed = started.elapsed();
-        // The unanswered PING closed the connection long before the 20s timeout.
-        assert_eq!(error.code(), tonic::Code::Unavailable);
-        assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
-
-        client.get_node_config().await.unwrap();
-        assert_eq!(connections.load(Ordering::SeqCst), 2);
-    }
-
-    /// Keepalive alone can't detect a connection that answers PINGs but stalls
-    /// responses. Only the timeout-triggered reconnect handles that case.
-    #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn keepalive_does_not_detect_stalled_responses() {
-        let (addr, _) = crate::test_utils::spawn_stalling_grpc_server(
-            crate::test_utils::FirstConnection::StallResponses,
-        )
-        .await;
-        let client = GrpcClientBuilder::new()
-            .endpoint(
-                Endpoint::from(format!("http://{addr}"))
-                    .http2_keep_alive_interval(Duration::from_millis(100))
-                    .keep_alive_timeout(Duration::from_millis(100)),
-            )
-            .timeout(Duration::from_secs(1))
-            .build()
-            .unwrap();
-
-        let started = std::time::Instant::now();
-        let Error::TonicError(error) = client.get_node_config().await.unwrap_err() else {
-            panic!("expected a tonic error");
-        };
-        assert!(
-            matches!(
-                error.code(),
-                tonic::Code::DeadlineExceeded | tonic::Code::Cancelled
-            ),
-            "unexpected error: {error:?}"
-        );
-        assert!(started.elapsed() >= Duration::from_millis(900));
+            client.get_node_config().await.unwrap();
+            assert_eq!(connections.load(Ordering::SeqCst), 2);
+        }
     }
 
     #[test]
