@@ -88,6 +88,9 @@ impl GrpcMethod {
                             );
                             request.set_timeout(request_timeout);
 
+                            // Taken before waiting for readiness, which the
+                            // timeout below also covers.
+                            let reconnect_token = transport.metadata.reconnect_token();
                             let fut = client.#grpc_method_name(request);
 
                             #[cfg(target_arch = "wasm32")]
@@ -96,9 +99,15 @@ impl GrpcMethod {
                             match ::lumina_utils::time::timeout(request_timeout, fut).await {
                                 Ok(Ok(resp)) => crate::grpc::FromGrpcResponse::try_from_response(resp.into_inner()),
                                 Ok(Err(e)) => Err(crate::Error::from(e)),
-                                Err(_) => Err(crate::Error::from(::tonic::Status::deadline_exceeded(
-                                    "request timed out",
-                                ))),
+                                Err(_) => {
+                                    // The connection may be stalled: open a new one.
+                                    if let Some(token) = reconnect_token {
+                                        token.reconnect();
+                                    }
+                                    Err(crate::Error::from(::tonic::Status::deadline_exceeded(
+                                        "request timed out",
+                                    )))
+                                }
                             }
                         }
                     })

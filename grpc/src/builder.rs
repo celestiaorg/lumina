@@ -29,21 +29,6 @@ const DEFAULT_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 /// switch back to.
 const DEFAULT_MAX_HEAD_AGE: Duration = Duration::from_secs(30);
 
-/// Default interval of HTTP/2 keepalive PINGs. A PING is sent only when nothing
-/// was received on the connection for this long.
-///
-/// It is not shorter because gRPC servers (grpc-go) by default close a
-/// connection that sends PINGs more often than every 5 minutes, after a few
-/// PINGs with no response data in between. With 30s that only happens to a
-/// single request that waits more than about 90s for its response.
-#[cfg(not(target_arch = "wasm32"))]
-const DEFAULT_HTTP2_KEEP_ALIVE_INTERVAL: Duration = Duration::from_secs(30);
-
-/// Default time to wait for an HTTP/2 PING acknowledgement before closing the
-/// connection.
-#[cfg(not(target_arch = "wasm32"))]
-const DEFAULT_HTTP2_KEEP_ALIVE_TIMEOUT: Duration = Duration::from_secs(10);
-
 /// Default TCP keepalive. Keeps idle connections open through NATs and load
 /// balancers, and lets the OS detect a dead peer.
 #[cfg(not(target_arch = "wasm32"))]
@@ -154,21 +139,27 @@ impl Endpoint {
         self
     }
 
-    /// Sets the interval of HTTP/2 keepalive PINGs for this endpoint.
+    /// Enables HTTP/2 keepalive PINGs for this endpoint, with this interval.
     ///
     /// A PING is sent when nothing was received on the connection for this
     /// long. If the PING is not acknowledged within
     /// [`keep_alive_timeout`](Endpoint::keep_alive_timeout), the connection is
-    /// closed and the next request opens a new one. Defaults to 30 seconds.
-    /// Ignored on WASM (gRPC-Web).
+    /// closed and the next request opens a new one.
+    ///
+    /// Off by default. grpc-go servers (such as celestia-app) by default close
+    /// a connection that sends PINGs more often than every 5 minutes, so use a
+    /// shorter interval only with servers that allow it. A request that times
+    /// out opens a new connection with or without keepalive. Ignored on WASM
+    /// (gRPC-Web).
     pub fn http2_keep_alive_interval(mut self, interval: Duration) -> Self {
         self.keep_alive.interval = Some(interval);
         self
     }
 
     /// Sets how long to wait for an HTTP/2 keepalive PING acknowledgement before
-    /// the connection is closed. Defaults to 10 seconds. Ignored on WASM
-    /// (gRPC-Web).
+    /// the connection is closed. Only used with
+    /// [`http2_keep_alive_interval`](Endpoint::http2_keep_alive_interval).
+    /// Defaults to 20 seconds. Ignored on WASM (gRPC-Web).
     pub fn keep_alive_timeout(mut self, timeout: Duration) -> Self {
         self.keep_alive.timeout = Some(timeout);
         self
@@ -387,23 +378,28 @@ impl GrpcClientBuilder {
         self
     }
 
-    /// Sets the interval of HTTP/2 keepalive PINGs for all endpoints.
+    /// Enables HTTP/2 keepalive PINGs for all endpoints, with this interval.
     ///
     /// A PING is sent when nothing was received on the connection for this
     /// long. If the PING is not acknowledged within
     /// [`keep_alive_timeout`](GrpcClientBuilder::keep_alive_timeout), the
-    /// connection is closed and the next request opens a new one. Defaults to
-    /// 30 seconds. An [`Endpoint`] may override it. Ignored for custom
-    /// transports and on WASM (gRPC-Web).
+    /// connection is closed and the next request opens a new one.
+    ///
+    /// Off by default. grpc-go servers (such as celestia-app) by default close
+    /// a connection that sends PINGs more often than every 5 minutes, so use a
+    /// shorter interval only with servers that allow it. A request that times
+    /// out opens a new connection with or without keepalive. An [`Endpoint`]
+    /// may override it. Ignored for custom transports and on WASM (gRPC-Web).
     pub fn http2_keep_alive_interval(mut self, interval: Duration) -> GrpcClientBuilder {
         self.keep_alive.interval = Some(interval);
         self
     }
 
     /// Sets how long to wait for an HTTP/2 keepalive PING acknowledgement before
-    /// the connection is closed, for all endpoints. Defaults to 10 seconds. An
-    /// [`Endpoint`] may override it. Ignored for custom transports and on WASM
-    /// (gRPC-Web).
+    /// the connection is closed, for all endpoints. Only used with
+    /// [`http2_keep_alive_interval`](GrpcClientBuilder::http2_keep_alive_interval).
+    /// Defaults to 20 seconds. An [`Endpoint`] may override it. Ignored for
+    /// custom transports and on WASM (gRPC-Web).
     pub fn keep_alive_timeout(mut self, timeout: Duration) -> GrpcClientBuilder {
         self.keep_alive.timeout = Some(timeout);
         self
@@ -475,8 +471,8 @@ impl GrpcClientBuilder {
                     let mut context = base_context.clone();
                     context.extend(&transport.metadata.context);
                     transport.metadata = Arc::new(TransportMetadata {
-                        url: transport.metadata.url.clone(),
                         context,
+                        ..(*transport.metadata).clone()
                     });
                     Ok(transport)
                 }
@@ -574,19 +570,16 @@ fn reconnect_channel(
     if let Some(connect_timeout) = context.connect_timeout {
         endpoint = endpoint.connect_timeout(connect_timeout);
     }
-    let endpoint = endpoint
-        .tcp_keepalive(Some(DEFAULT_TCP_KEEPALIVE))
-        .http2_keep_alive_interval(
-            keep_alive
-                .interval
-                .unwrap_or(DEFAULT_HTTP2_KEEP_ALIVE_INTERVAL),
-        )
-        .keep_alive_timeout(
-            keep_alive
-                .timeout
-                .unwrap_or(DEFAULT_HTTP2_KEEP_ALIVE_TIMEOUT),
-        )
-        .keep_alive_while_idle(keep_alive.while_idle.unwrap_or(false));
+    endpoint = endpoint.tcp_keepalive(Some(DEFAULT_TCP_KEEPALIVE));
+    // HTTP/2 keepalive is opt-in: see `Endpoint::http2_keep_alive_interval`.
+    if let Some(interval) = keep_alive.interval {
+        endpoint = endpoint
+            .http2_keep_alive_interval(interval)
+            .keep_alive_while_idle(keep_alive.while_idle.unwrap_or(false));
+        if let Some(timeout) = keep_alive.timeout {
+            endpoint = endpoint.keep_alive_timeout(timeout);
+        }
+    }
     crate::reconnect::ReconnectChannel::new(endpoint)
 }
 
@@ -608,10 +601,11 @@ mod imp {
             .user_agent("celestia-grpc")?
             .tls_config(tls_config)?;
         let channel = reconnect_channel(endpoint, &context, keep_alive);
+        let reconnect = channel.reconnect_hook();
 
         Ok(boxed(
             channel,
-            TransportMetadata::with_url_and_context(url, context),
+            TransportMetadata::with_url_and_context(url, context).with_reconnect(reconnect),
         ))
     }
 }
@@ -637,10 +631,11 @@ mod imp {
 
         let endpoint = TonicEndpoint::from_shared(url.clone())?.user_agent("celestia-grpc")?;
         let channel = reconnect_channel(endpoint, &context, keep_alive);
+        let reconnect = channel.reconnect_hook();
 
         Ok(boxed(
             channel,
-            TransportMetadata::with_url_and_context(url, context),
+            TransportMetadata::with_url_and_context(url, context).with_reconnect(reconnect),
         ))
     }
 }
@@ -940,6 +935,91 @@ mod tests {
 
         client.get_node_config().await.unwrap();
         assert_eq!(healthy_connections.load(Ordering::SeqCst), 1);
+    }
+
+    /// Delays `poll_ready` of every request, like a busy channel buffer.
+    #[cfg(not(target_arch = "wasm32"))]
+    struct SlowReady<S> {
+        inner: S,
+        delay: Duration,
+        sleep: Option<std::pin::Pin<Box<tokio::time::Sleep>>>,
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    impl<S: Clone> Clone for SlowReady<S> {
+        fn clone(&self) -> Self {
+            Self {
+                inner: self.inner.clone(),
+                delay: self.delay,
+                sleep: None,
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    impl<S, R> Service<R> for SlowReady<S>
+    where
+        S: Service<R>,
+    {
+        type Response = S::Response;
+        type Error = S::Error;
+        type Future = S::Future;
+
+        fn poll_ready(
+            &mut self,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<(), Self::Error>> {
+            let delay = self.delay;
+            let sleep = self
+                .sleep
+                .get_or_insert_with(|| Box::pin(tokio::time::sleep(delay)));
+            std::task::ready!(sleep.as_mut().poll(cx));
+            self.inner.poll_ready(cx)
+        }
+
+        fn call(&mut self, request: R) -> Self::Future {
+            self.sleep = None;
+            self.inner.call(request)
+        }
+    }
+
+    /// The caller's timeout also covers waiting for the transport to be ready,
+    /// so a stalled request must open a new connection even when most of the
+    /// timeout was spent before the request was sent.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn timeout_reconnects_after_slow_readiness() {
+        use std::sync::atomic::Ordering;
+
+        let (addr, connections) = crate::test_utils::spawn_stalling_grpc_server(
+            crate::test_utils::FirstConnection::StallResponses,
+        )
+        .await;
+        let url = format!("http://{addr}");
+        let channel = crate::reconnect::ReconnectChannel::new(
+            tonic::transport::Endpoint::from_shared(url.clone()).unwrap(),
+        );
+        let metadata = crate::reconnect::transport_metadata(&channel, url);
+        let transport = boxed(
+            SlowReady {
+                inner: channel,
+                delay: Duration::from_millis(600),
+                sleep: None,
+            },
+            metadata,
+        );
+        let mut builder = GrpcClientBuilder::new().timeout(Duration::from_secs(1));
+        builder
+            .transports
+            .push(TransportEntry::BoxedTransport(transport));
+        let client = builder.build().unwrap();
+
+        // 600ms waiting for readiness, then 400ms on the stalled connection.
+        client.get_node_config().await.unwrap_err();
+        assert_eq!(connections.load(Ordering::SeqCst), 1);
+
+        client.get_node_config().await.unwrap();
+        assert_eq!(connections.load(Ordering::SeqCst), 2);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
