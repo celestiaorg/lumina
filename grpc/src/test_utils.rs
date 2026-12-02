@@ -236,7 +236,7 @@ mod imp {
         Answer,
     }
 
-    /// Spawns a plain-text (h2c) gRPC server that stalls its first connection
+    /// Spawns a plain-text (h2c) gRPC server that may stall its first connection
     /// (see [`FirstConnection`]) and answers every request on later connections
     /// with an empty `cosmos.base.node.v1beta1.ConfigResponse`.
     ///

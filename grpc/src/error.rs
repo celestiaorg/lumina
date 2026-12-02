@@ -185,14 +185,10 @@ impl Error {
 
 /// Returns true if the source chain of `status` contains [`tonic::TimeoutExpired`].
 fn is_tonic_timeout(status: &Status) -> bool {
-    let mut source: Option<&(dyn std::error::Error + 'static)> = Some(status);
-    while let Some(err) = source {
-        if err.is::<tonic::TimeoutExpired>() {
-            return true;
-        }
-        source = err.source();
-    }
-    false
+    std::iter::successors(Some(status as &(dyn std::error::Error + 'static)), |e| {
+        e.source()
+    })
+    .any(|e| e.is::<tonic::TimeoutExpired>())
 }
 
 impl From<Status> for Error {
