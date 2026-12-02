@@ -45,13 +45,14 @@ branch's copy of the workflow, so it covers stacked PRs whatever their base. A
 changes. It never checks out or runs PR code; it reads only the event payload
 and the GitHub API.
 
-`CODEOWNERS` assigns `@celestiaorg/protocol` to this policy,
-`auto-approve.yml`, `dependabot.yml`, `CODEOWNERS` itself, the agent
-instruction files, and the root `CONTRIBUTING.md`. Because the author picks the
-tier, code-owner review ensures a `[low]` PR cannot change this policy or agent
-behavior without a protocol team approval; the App's approval never satisfies
-code-owner review. Other files under `.github/`, including CI workflows, have
-no code owner, so the App's approval covers them like any other change.
+`CODEOWNERS` assigns `@celestiaorg/protocol`, `@citizen-stig`, and
+`@mcrakhman` to this policy, `auto-approve.yml`, `dependabot.yml`, `CODEOWNERS`
+itself, the agent instruction files, and the root `CONTRIBUTING.md`. Because the
+author picks the tier, code-owner review ensures a `[low]` PR cannot change this
+policy or agent behavior without an approval from one of those code owners; the
+App's approval never satisfies code-owner review. Other files under `.github/`,
+including CI workflows, have no code owner, so the App's approval covers them
+like any other change.
 
 ## Administrator setup
 
