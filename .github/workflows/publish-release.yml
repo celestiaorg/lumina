@@ -17,6 +17,10 @@ jobs:
       github.event.pull_request.merged == true
       && startsWith(github.event.pull_request.head.ref, 'release-plz-')
 
+    permissions:
+      contents: read
+      id-token: write # crates.io trusted publishing (OIDC)
+
     outputs:
       releases: ${{ steps.release-plz.outputs.releases }}
       releases_created: ${{ steps.release-plz.outputs.releases_created }}
@@ -39,6 +43,10 @@ jobs:
       - name: Setup toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1
 
+      - name: Authenticate to crates.io
+        id: crates-io-auth
+        uses: rust-lang/crates-io-auth-action@v1
+
       - name: Run release-plz
         uses: MarcoIeni/release-plz-action@v0.5
         id: release-plz
@@ -46,7 +54,7 @@ jobs:
           command: release
         env:
           GITHUB_TOKEN: ${{ steps.release-app-token.outputs.token }}
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io-auth.outputs.token }}
 
   publish-npm-packages:
     name: Publish npm Packages
