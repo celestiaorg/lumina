@@ -226,6 +226,11 @@ impl<Response, Error> AsyncGrpcCall<Response, Error> {
     }
 
     /// Sets the request timeout.
+    ///
+    /// When a request times out, the client opens a new connection to the
+    /// endpoint, in case the old one is stalled. A timeout that the caller
+    /// applies itself (for example `tokio::time::timeout` or `select!` around
+    /// the call) does not do this, so prefer this setting.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.context.timeout = Some(timeout);
         self

@@ -295,6 +295,9 @@ impl GrpcClient {
                             .unwrap_or_else(|| Duration::from_secs(30));
                         request.set_timeout(request_timeout);
 
+                        // Taken before waiting for readiness, which the
+                        // timeout below also covers.
+                        let reconnect_token = transport.metadata.reconnect_token();
                         let codec = BroadcastTxCodec::new(request.get_ref());
                         let path = http::uri::PathAndQuery::from_static(
                             "/cosmos.tx.v1beta1.Service/BroadcastTx",
@@ -321,9 +324,15 @@ impl GrpcClient {
                                 response.into_inner(),
                             ),
                             Ok(Err(error)) => Err(Error::from(error)),
-                            Err(_) => Err(Error::from(tonic::Status::deadline_exceeded(
-                                "request timed out",
-                            ))),
+                            Err(_) => {
+                                // The connection may be stalled: open a new one.
+                                if let Some(token) = reconnect_token {
+                                    token.reconnect();
+                                }
+                                Err(Error::from(tonic::Status::deadline_exceeded(
+                                    "request timed out",
+                                )))
+                            }
                         }
                     }
                 })
