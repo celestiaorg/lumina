@@ -232,9 +232,11 @@ mod imp {
         StallResponses,
         /// Serve HTTP/2 and send response headers, but never send the body.
         StallBody,
+        /// Answer every request, like later connections do.
+        Answer,
     }
 
-    /// Spawns a plain-text (h2c) gRPC server that stalls its first connection
+    /// Spawns a plain-text (h2c) gRPC server that may stall its first connection
     /// (see [`FirstConnection`]) and answers every request on later connections
     /// with an empty `cosmos.base.node.v1beta1.ConfigResponse`.
     ///
