@@ -166,18 +166,29 @@ impl Error {
     /// Returns true if this error is network-related
     pub fn is_network_error(&self) -> bool {
         match self {
-            Error::TonicError(status) => {
+            Error::TonicError(status) => match status.code() {
                 // Network-related gRPC status codes
-                matches!(
-                    status.code(),
-                    tonic::Code::Unavailable | tonic::Code::DeadlineExceeded | tonic::Code::Aborted
-                )
-            }
+                tonic::Code::Unavailable | tonic::Code::DeadlineExceeded | tonic::Code::Aborted => {
+                    true
+                }
+                // tonic's `grpc-timeout` layer reports an expired deadline as
+                // `Cancelled`. Other cancellations are not network errors.
+                tonic::Code::Cancelled => is_tonic_timeout(status),
+                _ => false,
+            },
             #[cfg(not(target_arch = "wasm32"))]
             Error::TransportError(_) => true,
             _ => false,
         }
     }
+}
+
+/// Returns true if the source chain of `status` contains [`tonic::TimeoutExpired`].
+fn is_tonic_timeout(status: &Status) -> bool {
+    std::iter::successors(Some(status as &(dyn std::error::Error + 'static)), |e| {
+        e.source()
+    })
+    .any(|e| e.is::<tonic::TimeoutExpired>())
 }
 
 impl From<Status> for Error {
@@ -245,6 +256,17 @@ mod tests {
                 code
             );
         }
+    }
+
+    /// tonic's `grpc-timeout` layer reports an expired deadline as `Cancelled`
+    /// with a `TimeoutExpired` source.
+    #[test]
+    fn tonic_timeout_is_network_error() {
+        let status = Status::from_error(Box::new(tonic::TimeoutExpired(())));
+        assert_eq!(status.code(), Code::Cancelled);
+
+        let error: Error = status.into();
+        assert!(error.is_network_error());
     }
 
     #[test]
