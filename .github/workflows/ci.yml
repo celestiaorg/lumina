@@ -243,7 +243,7 @@ jobs:
 
 
   test-js:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.54 has no chromium build for ubuntu-26.04
 
     steps:
     - uses: actions/checkout@v4
