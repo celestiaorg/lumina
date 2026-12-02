@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1](https://github.com/celestiaorg/lumina/compare/celestia-client-v1.3.0...celestia-client-v1.3.1) - 2026-12-02
+
+### Other
+
+- Updated internal dependencies to 1.3.1
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-client-v1.2.0...celestia-client-v1.3.0) - 2026-10-05
 
 ### Added

@@ -29,6 +29,31 @@ const DEFAULT_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 /// switch back to.
 const DEFAULT_MAX_HEAD_AGE: Duration = Duration::from_secs(30);
 
+/// Default TCP keepalive. Keeps idle connections open through NATs and load
+/// balancers, and lets the OS detect a dead peer.
+#[cfg(not(target_arch = "wasm32"))]
+const DEFAULT_TCP_KEEPALIVE: Duration = Duration::from_secs(60);
+
+/// HTTP/2 keepalive settings. A `None` field uses the less specific setting,
+/// then the default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct KeepAlive {
+    interval: Option<Duration>,
+    timeout: Option<Duration>,
+    while_idle: Option<bool>,
+}
+
+impl KeepAlive {
+    /// Fill the unset fields of `self` from `base`.
+    fn or(self, base: KeepAlive) -> KeepAlive {
+        KeepAlive {
+            interval: self.interval.or(base.interval),
+            timeout: self.timeout.or(base.timeout),
+            while_idle: self.while_idle.or(base.while_idle),
+        }
+    }
+}
+
 /// A URL endpoint with per-endpoint configuration.
 ///
 /// This includes HTTP/2 headers (metadata) and timeout that will be applied
@@ -60,6 +85,8 @@ pub struct Endpoint {
     timeout: Option<Duration>,
     /// Connection establishment timeout for this endpoint.
     connect_timeout: Option<Duration>,
+    /// HTTP/2 keepalive settings for this endpoint.
+    keep_alive: KeepAlive,
 }
 
 impl Endpoint {
@@ -72,6 +99,7 @@ impl Endpoint {
             metadata_map: None,
             timeout: None,
             connect_timeout: None,
+            keep_alive: KeepAlive::default(),
         }
     }
 
@@ -96,6 +124,11 @@ impl Endpoint {
     }
 
     /// Sets the request timeout for this endpoint.
+    ///
+    /// When a request times out, the client opens a new connection to the
+    /// endpoint, in case the old one is stalled. A timeout that the caller
+    /// applies itself (for example `tokio::time::timeout` or `select!` around
+    /// the call) does not do this, so prefer this setting.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self
@@ -108,6 +141,40 @@ impl Endpoint {
     /// Not supported on WASM (gRPC-Web) transports, where it is ignored.
     pub fn connect_timeout(mut self, connect_timeout: Duration) -> Self {
         self.connect_timeout = Some(connect_timeout);
+        self
+    }
+
+    /// Enables HTTP/2 keepalive PINGs for this endpoint, with this interval.
+    ///
+    /// A PING is sent when nothing was received on the connection for this
+    /// long. If the PING is not acknowledged within
+    /// [`keep_alive_timeout`](Endpoint::keep_alive_timeout), the connection is
+    /// closed and the next request opens a new one.
+    ///
+    /// Off by default. grpc-go servers (such as celestia-app) by default close
+    /// a connection that sends PINGs more often than every 5 minutes, so use a
+    /// shorter interval only with servers that allow it. A request that times
+    /// out opens a new connection with or without keepalive. Ignored on WASM
+    /// (gRPC-Web).
+    pub fn http2_keep_alive_interval(mut self, interval: Duration) -> Self {
+        self.keep_alive.interval = Some(interval);
+        self
+    }
+
+    /// Sets how long to wait for an HTTP/2 keepalive PING acknowledgement before
+    /// the connection is closed. Only used with
+    /// [`http2_keep_alive_interval`](Endpoint::http2_keep_alive_interval).
+    /// Defaults to 20 seconds. Ignored on WASM (gRPC-Web).
+    pub fn keep_alive_timeout(mut self, timeout: Duration) -> Self {
+        self.keep_alive.timeout = Some(timeout);
+        self
+    }
+
+    /// Sets whether HTTP/2 keepalive PINGs are also sent when no request is in
+    /// flight. Defaults to `false`, because many gRPC servers close connections
+    /// that send PINGs while idle. Ignored on WASM (gRPC-Web).
+    pub fn keep_alive_while_idle(mut self, enabled: bool) -> Self {
+        self.keep_alive.while_idle = Some(enabled);
         self
     }
 
@@ -140,7 +207,7 @@ where
 }
 
 enum TransportEntry {
-    Endpoint(Endpoint),
+    Endpoint(Box<Endpoint>),
     BoxedTransport(BoxedTransport),
 }
 
@@ -152,6 +219,7 @@ pub struct GrpcClientBuilder {
     transports: Vec<TransportEntry>,
     timeout: Option<Duration>,
     connect_timeout: Option<Duration>,
+    keep_alive: KeepAlive,
     health_check_interval: Option<Duration>,
     max_head_age: Option<Duration>,
     signer_kind: Option<SignerKind>,
@@ -193,7 +261,7 @@ impl GrpcClientBuilder {
     /// Add a URL endpoint. This is the primary entry point for endpoints.
     pub fn endpoint(mut self, endpoint: impl Into<Endpoint>) -> Self {
         self.transports
-            .push(TransportEntry::Endpoint(endpoint.into()));
+            .push(TransportEntry::Endpoint(Box::new(endpoint.into())));
         self
     }
 
@@ -299,6 +367,11 @@ impl GrpcClientBuilder {
     }
 
     /// Sets the request timeout, overriding default one from the transport.
+    ///
+    /// When a request times out, the client opens a new connection to the
+    /// endpoint, in case the old one is stalled. A timeout that the caller
+    /// applies itself (for example `tokio::time::timeout` or `select!` around
+    /// the call) does not do this, so prefer this setting.
     pub fn timeout(mut self, timeout: Duration) -> GrpcClientBuilder {
         self.timeout = Some(timeout);
         self
@@ -312,6 +385,42 @@ impl GrpcClientBuilder {
     /// Ignored for custom transports and on WASM (gRPC-Web).
     pub fn connect_timeout(mut self, connect_timeout: Duration) -> GrpcClientBuilder {
         self.connect_timeout = Some(connect_timeout);
+        self
+    }
+
+    /// Enables HTTP/2 keepalive PINGs for all endpoints, with this interval.
+    ///
+    /// A PING is sent when nothing was received on the connection for this
+    /// long. If the PING is not acknowledged within
+    /// [`keep_alive_timeout`](GrpcClientBuilder::keep_alive_timeout), the
+    /// connection is closed and the next request opens a new one.
+    ///
+    /// Off by default. grpc-go servers (such as celestia-app) by default close
+    /// a connection that sends PINGs more often than every 5 minutes, so use a
+    /// shorter interval only with servers that allow it. A request that times
+    /// out opens a new connection with or without keepalive. An [`Endpoint`]
+    /// may override it. Ignored for custom transports and on WASM (gRPC-Web).
+    pub fn http2_keep_alive_interval(mut self, interval: Duration) -> GrpcClientBuilder {
+        self.keep_alive.interval = Some(interval);
+        self
+    }
+
+    /// Sets how long to wait for an HTTP/2 keepalive PING acknowledgement before
+    /// the connection is closed, for all endpoints. Only used with
+    /// [`http2_keep_alive_interval`](GrpcClientBuilder::http2_keep_alive_interval).
+    /// Defaults to 20 seconds. An [`Endpoint`] may override it. Ignored for
+    /// custom transports and on WASM (gRPC-Web).
+    pub fn keep_alive_timeout(mut self, timeout: Duration) -> GrpcClientBuilder {
+        self.keep_alive.timeout = Some(timeout);
+        self
+    }
+
+    /// Sets whether HTTP/2 keepalive PINGs are also sent when no request is in
+    /// flight, for all endpoints. Defaults to `false`, because many gRPC servers
+    /// close connections that send PINGs while idle. An [`Endpoint`] may
+    /// override it. Ignored for custom transports and on WASM (gRPC-Web).
+    pub fn keep_alive_while_idle(mut self, enabled: bool) -> GrpcClientBuilder {
+        self.keep_alive.while_idle = Some(enabled);
         self
     }
 
@@ -362,17 +471,18 @@ impl GrpcClientBuilder {
             .into_iter()
             .map(|entry| match entry {
                 TransportEntry::Endpoint(endpoint) => {
+                    let keep_alive = endpoint.keep_alive.or(self.keep_alive);
                     let (url, endpoint_context) = endpoint.into_parts()?;
                     let mut context = base_context.clone();
                     context.extend(&endpoint_context);
-                    imp::build_transport(url, context)
+                    imp::build_transport(url, context, keep_alive)
                 }
                 TransportEntry::BoxedTransport(mut transport) => {
                     let mut context = base_context.clone();
                     context.extend(&transport.metadata.context);
                     transport.metadata = Arc::new(TransportMetadata {
-                        url: transport.metadata.url.clone(),
                         context,
+                        ..(*transport.metadata).clone()
                     });
                     Ok(transport)
                 }
@@ -459,6 +569,30 @@ impl fmt::Debug for GrpcClientBuilder {
     }
 }
 
+/// Apply connection settings to `endpoint` and wrap it in a channel that opens
+/// a new connection after a request times out.
+#[cfg(not(target_arch = "wasm32"))]
+fn reconnect_channel(
+    mut endpoint: tonic::transport::Endpoint,
+    context: &Context,
+    keep_alive: KeepAlive,
+) -> crate::reconnect::ReconnectChannel {
+    if let Some(connect_timeout) = context.connect_timeout {
+        endpoint = endpoint.connect_timeout(connect_timeout);
+    }
+    endpoint = endpoint.tcp_keepalive(Some(DEFAULT_TCP_KEEPALIVE));
+    // HTTP/2 keepalive is opt-in: see `Endpoint::http2_keep_alive_interval`.
+    if let Some(interval) = keep_alive.interval {
+        endpoint = endpoint
+            .http2_keep_alive_interval(interval)
+            .keep_alive_while_idle(keep_alive.while_idle.unwrap_or(false));
+        if let Some(timeout) = keep_alive.timeout {
+            endpoint = endpoint.keep_alive_timeout(timeout);
+        }
+    }
+    crate::reconnect::ReconnectChannel::new(endpoint)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(any(feature = "tls-native-roots", feature = "tls-webpki-roots"))]
 mod imp {
@@ -469,20 +603,19 @@ mod imp {
     pub(super) fn build_transport(
         url: String,
         context: Context,
+        keep_alive: KeepAlive,
     ) -> Result<BoxedTransport, GrpcClientBuilderError> {
         let tls_config = ClientTlsConfig::new().with_enabled_roots();
 
-        let mut endpoint = TonicEndpoint::from_shared(url.clone())?
+        let endpoint = TonicEndpoint::from_shared(url.clone())?
             .user_agent("celestia-grpc")?
             .tls_config(tls_config)?;
-        if let Some(connect_timeout) = context.connect_timeout {
-            endpoint = endpoint.connect_timeout(connect_timeout);
-        }
-        let channel = endpoint.connect_lazy();
+        let channel = reconnect_channel(endpoint, &context, keep_alive);
+        let reconnect = channel.reconnect_hook();
 
         Ok(boxed(
             channel,
-            TransportMetadata::with_url_and_context(url, context),
+            TransportMetadata::with_url_and_context(url, context).with_reconnect(reconnect),
         ))
     }
 }
@@ -497,6 +630,7 @@ mod imp {
     pub(super) fn build_transport(
         url: String,
         context: Context,
+        keep_alive: KeepAlive,
     ) -> Result<BoxedTransport, GrpcClientBuilderError> {
         if url
             .split_once(':')
@@ -505,15 +639,13 @@ mod imp {
             return Err(GrpcClientBuilderError::TlsNotSupported);
         }
 
-        let mut endpoint = TonicEndpoint::from_shared(url.clone())?.user_agent("celestia-grpc")?;
-        if let Some(connect_timeout) = context.connect_timeout {
-            endpoint = endpoint.connect_timeout(connect_timeout);
-        }
-        let channel = endpoint.connect_lazy();
+        let endpoint = TonicEndpoint::from_shared(url.clone())?.user_agent("celestia-grpc")?;
+        let channel = reconnect_channel(endpoint, &context, keep_alive);
+        let reconnect = channel.reconnect_hook();
 
         Ok(boxed(
             channel,
-            TransportMetadata::with_url_and_context(url, context),
+            TransportMetadata::with_url_and_context(url, context).with_reconnect(reconnect),
         ))
     }
 }
@@ -524,7 +656,9 @@ mod imp {
     pub(super) fn build_transport(
         url: String,
         context: Context,
+        _keep_alive: KeepAlive,
     ) -> Result<BoxedTransport, GrpcClientBuilderError> {
+        // HTTP/2 keepalive doesn't apply: the browser owns the connection.
         // `context.connect_timeout` is unsupported on gRPC-Web (browser fetch has
         // no separate connection-establishment phase to bound) and is ignored here.
         let client = tonic_web_wasm_client::Client::new(url.clone());
@@ -555,7 +689,7 @@ mod tests {
             &mut self,
             _cx: &mut std::task::Context<'_>,
         ) -> std::task::Poll<Result<(), Self::Error>> {
-            std::task::Poll::Ready(Ok(()))
+            std::task::Poll::Pending
         }
 
         fn call(&mut self, _request: http::Request<TonicBody>) -> Self::Future {
@@ -718,5 +852,237 @@ mod tests {
         };
 
         assert_eq!(error.code(), tonic::Code::DeadlineExceeded);
+    }
+
+    #[async_test]
+    async fn broadcast_tx_timeout_includes_transport_readiness() {
+        let client = GrpcClientBuilder::new()
+            .transport(PendingTransport)
+            .build()
+            .unwrap();
+
+        let Error::TonicError(error) = client
+            .broadcast_tx(vec![], crate::grpc::BroadcastMode::Sync)
+            .timeout(Duration::from_millis(10))
+            .await
+            .unwrap_err()
+        else {
+            panic!("expected a tonic timeout error");
+        };
+
+        assert_eq!(error.code(), tonic::Code::DeadlineExceeded);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    mod reconnect {
+        use std::sync::atomic::Ordering;
+
+        use super::*;
+        use crate::test_utils::{FirstConnection, spawn_stalling_grpc_server};
+
+        async fn timed_out_call_moves_to_new_connection(first: FirstConnection) {
+            let (addr, connections) = spawn_stalling_grpc_server(first).await;
+            let client = GrpcClientBuilder::new()
+                .url(format!("http://{addr}"))
+                .timeout(Duration::from_millis(500))
+                .build()
+                .unwrap();
+
+            // The first call goes over connection #1, which never answers.
+            let Error::TonicError(error) = client.get_node_config().await.unwrap_err() else {
+                panic!("expected a tonic timeout error");
+            };
+            // Either our local timeout or tonic's `grpc-timeout` layer fires first.
+            assert!(
+                matches!(
+                    error.code(),
+                    tonic::Code::DeadlineExceeded | tonic::Code::Cancelled
+                ),
+                "unexpected error: {error:?}"
+            );
+            assert_eq!(connections.load(Ordering::SeqCst), 1);
+
+            // Retries after the timeout must not reuse the stalled connection.
+            for _ in 0..3 {
+                client.get_node_config().await.unwrap();
+            }
+            assert_eq!(connections.load(Ordering::SeqCst), 2);
+        }
+
+        #[tokio::test]
+        async fn timeout_reconnects_when_responses_stall() {
+            timed_out_call_moves_to_new_connection(FirstConnection::StallResponses).await;
+        }
+
+        #[tokio::test]
+        async fn timeout_reconnects_when_response_body_stalls() {
+            timed_out_call_moves_to_new_connection(FirstConnection::StallBody).await;
+        }
+
+        #[tokio::test]
+        async fn timeout_reconnects_when_connection_black_holed() {
+            timed_out_call_moves_to_new_connection(FirstConnection::BlackHole).await;
+        }
+
+        /// A request that times out on a stalled endpoint must fail over to the
+        /// next endpoint, whichever timer fires first: our local timeout
+        /// (`DeadlineExceeded`) or tonic's `grpc-timeout` layer (`Cancelled`).
+        #[tokio::test]
+        async fn timeout_fails_over_to_next_endpoint() {
+            let (stalled, _) = spawn_stalling_grpc_server(FirstConnection::StallResponses).await;
+            let (healthy, healthy_connections) =
+                spawn_stalling_grpc_server(FirstConnection::Answer).await;
+            let client = GrpcClientBuilder::new()
+                .urls([format!("http://{stalled}"), format!("http://{healthy}")])
+                .timeout(Duration::from_millis(200))
+                .build()
+                .unwrap();
+
+            client.get_node_config().await.unwrap();
+            assert_eq!(healthy_connections.load(Ordering::SeqCst), 1);
+        }
+
+        /// Delays `poll_ready` of every request, like a busy channel buffer.
+        struct SlowReady<S> {
+            inner: S,
+            delay: Duration,
+            sleep: Option<std::pin::Pin<Box<tokio::time::Sleep>>>,
+        }
+
+        impl<S: Clone> Clone for SlowReady<S> {
+            fn clone(&self) -> Self {
+                Self {
+                    inner: self.inner.clone(),
+                    delay: self.delay,
+                    sleep: None,
+                }
+            }
+        }
+
+        impl<S, R> Service<R> for SlowReady<S>
+        where
+            S: Service<R>,
+        {
+            type Response = S::Response;
+            type Error = S::Error;
+            type Future = S::Future;
+
+            fn poll_ready(
+                &mut self,
+                cx: &mut std::task::Context<'_>,
+            ) -> std::task::Poll<Result<(), Self::Error>> {
+                let delay = self.delay;
+                let sleep = self
+                    .sleep
+                    .get_or_insert_with(|| Box::pin(tokio::time::sleep(delay)));
+                std::task::ready!(sleep.as_mut().poll(cx));
+                self.inner.poll_ready(cx)
+            }
+
+            fn call(&mut self, request: R) -> Self::Future {
+                self.sleep = None;
+                self.inner.call(request)
+            }
+        }
+
+        /// The caller's timeout also covers waiting for the transport to be ready,
+        /// so a stalled request must open a new connection even when most of the
+        /// timeout was spent before the request was sent.
+        #[tokio::test]
+        async fn timeout_reconnects_after_slow_readiness() {
+            let (addr, connections) =
+                spawn_stalling_grpc_server(FirstConnection::StallResponses).await;
+            let url = format!("http://{addr}");
+            let channel = crate::reconnect::ReconnectChannel::new(
+                tonic::transport::Endpoint::from_shared(url.clone()).unwrap(),
+            );
+            let metadata = TransportMetadata::with_url_and_context(url, Default::default())
+                .with_reconnect(channel.reconnect_hook());
+            let transport = boxed(
+                SlowReady {
+                    inner: channel,
+                    delay: Duration::from_millis(600),
+                    sleep: None,
+                },
+                metadata,
+            );
+            let mut builder = GrpcClientBuilder::new().timeout(Duration::from_secs(1));
+            builder
+                .transports
+                .push(TransportEntry::BoxedTransport(transport));
+            let client = builder.build().unwrap();
+
+            // 600ms waiting for readiness, then 400ms on the stalled connection.
+            client.get_node_config().await.unwrap_err();
+            assert_eq!(connections.load(Ordering::SeqCst), 1);
+
+            client.get_node_config().await.unwrap();
+            assert_eq!(connections.load(Ordering::SeqCst), 2);
+        }
+
+        #[tokio::test]
+        async fn concurrent_timeouts_reconnect_once() {
+            let (addr, connections) =
+                spawn_stalling_grpc_server(FirstConnection::StallResponses).await;
+            let client = GrpcClientBuilder::new()
+                .url(format!("http://{addr}"))
+                .timeout(Duration::from_millis(500))
+                .build()
+                .unwrap();
+
+            let results =
+                futures::future::join_all((0..5).map(|_| client.get_node_config().into_future()))
+                    .await;
+            assert!(results.iter().all(Result::is_err), "{results:?}");
+
+            client.get_node_config().await.unwrap();
+            client.get_node_config().await.unwrap();
+            assert_eq!(connections.load(Ordering::SeqCst), 2);
+        }
+
+        #[tokio::test]
+        async fn keepalive_closes_black_holed_connection_before_request_timeout() {
+            let (addr, connections) = spawn_stalling_grpc_server(FirstConnection::BlackHole).await;
+            let client = GrpcClientBuilder::new()
+                .endpoint(
+                    Endpoint::from(format!("http://{addr}"))
+                        .http2_keep_alive_interval(Duration::from_millis(200))
+                        .keep_alive_timeout(Duration::from_millis(200)),
+                )
+                .timeout(Duration::from_secs(20))
+                .build()
+                .unwrap();
+
+            let started = std::time::Instant::now();
+            let Error::TonicError(error) = client.get_node_config().await.unwrap_err() else {
+                panic!("expected a tonic error");
+            };
+            let elapsed = started.elapsed();
+            // The unanswered PING closed the connection long before the 20s timeout.
+            assert_eq!(error.code(), tonic::Code::Unavailable);
+            assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
+
+            client.get_node_config().await.unwrap();
+            assert_eq!(connections.load(Ordering::SeqCst), 2);
+        }
+    }
+
+    #[test]
+    fn endpoint_keep_alive_overrides_builder_wide() {
+        let builder = GrpcClientBuilder::new()
+            .http2_keep_alive_interval(Duration::from_secs(1))
+            .keep_alive_timeout(Duration::from_secs(2));
+        let endpoint = Endpoint::from("http://localhost:9090")
+            .keep_alive_timeout(Duration::from_secs(3))
+            .keep_alive_while_idle(true);
+
+        assert_eq!(
+            endpoint.keep_alive.or(builder.keep_alive),
+            KeepAlive {
+                interval: Some(Duration::from_secs(1)),
+                timeout: Some(Duration::from_secs(3)),
+                while_idle: Some(true),
+            }
+        );
     }
 }

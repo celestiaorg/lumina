@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.3.0...celestia-rpc-v1.3.1) - 2026-12-02
+
+### Fixed
+
+- Open a new HTTP connection after a request timeout ([#1179](https://github.com/celestiaorg/lumina/pull/1179))
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.2.0...celestia-rpc-v1.3.0) - 2026-10-05
 
 ### Added

@@ -17,23 +17,23 @@ members = [
 ]
 
 [workspace.package]
-version = "1.3.0"
+version = "1.3.1"
 edition = "2024"
 
 [workspace.dependencies]
 blockstore = "0.8"
 leopard-codec = "0.2"
-lumina-node = { version = "=1.3.0", path = "node" }
-lumina-node-wasm = { version = "=1.3.0", path = "node-wasm" }
-lumina-utils = { version = "=1.3.0", path = "utils" }
-celestia-client = { version = "=1.3.0", path = "client" }
-celestia-proto = { version = "=1.3.0", path = "proto" }
-celestia-grpc = { version = "=1.3.0", path = "grpc", default-features = false }
-celestia-grpc-macros = { version = "=1.3.0", path = "grpc/grpc-macros" }
-celestia-rpc = { version = "=1.3.0", path = "rpc", default-features = false }
-celestia-types = { version = "=1.3.0", path = "types", default-features = false }
-celestia-fibre = { version = "=1.3.0", path = "fibre" }
-rsema1d = { version = "=1.3.0", path = "rsema1d" }
+lumina-node = { version = "=1.3.1", path = "node" }
+lumina-node-wasm = { version = "=1.3.1", path = "node-wasm" }
+lumina-utils = { version = "=1.3.1", path = "utils" }
+celestia-client = { version = "=1.3.1", path = "client" }
+celestia-proto = { version = "=1.3.1", path = "proto" }
+celestia-grpc = { version = "=1.3.1", path = "grpc", default-features = false }
+celestia-grpc-macros = { version = "=1.3.1", path = "grpc/grpc-macros" }
+celestia-rpc = { version = "=1.3.1", path = "rpc", default-features = false }
+celestia-types = { version = "=1.3.1", path = "types", default-features = false }
+celestia-fibre = { version = "=1.3.1", path = "fibre" }
+rsema1d = { version = "=1.3.1", path = "rsema1d" }
 
 anyhow = "1.0.45"
 async-stream = "0.3.5"
@@ -80,6 +80,7 @@ rand = "0.8.5"
 redb = "2.6"
 rexie = "0.6"
 rust-embed = "8"
+rustls = { version = "0.23.27", default-features = false }
 rustls-pki-types = "1.12.0"
 send_wrapper = { version = "0.6", features = ["futures"] }
 serde = "1.0.209"
@@ -91,6 +92,7 @@ tendermint = { version = "0.40.3", default-features = false }
 tendermint-proto = "0.40.3"
 time = { version = "0.3.35", default-features = false }
 tokio = "1.53.0"
+tokio-rustls = { version = "0.26.1", default-features = false }
 tokio-util = "0.7.14"
 tokio-stream = "0.1.18"
 tonic = { version = "0.13", default-features = false }
