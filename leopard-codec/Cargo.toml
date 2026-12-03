@@ -2,11 +2,11 @@
 name = "leopard-codec"
 version = "0.2.0"
 edition = "2021"
-authors = ["Eiger <hello@eiger.co>"]
+authors = ["Celestia"]
 description = "Implementation of Reed-Solomon codes using leopard algorithm"
 license = "Apache-2.0"
-homepage = "https://www.eiger.co"
-repository = "https://github.com/eigerco/leopard-codec"
+homepage = "https://celestia.org"
+repository = "https://github.com/celestiaorg/leopard-codec"
 readme = "README.md"
 rust-version = "1.80"
 # crates.io is limited to 5 keywords and 5 categories
