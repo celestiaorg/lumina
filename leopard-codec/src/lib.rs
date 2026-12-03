@@ -449,9 +449,7 @@ fn fwht(data: &mut [u8; ORDER], m: usize, mtrunc: usize) {
 
     while dist4 <= m {
         for offset in (0..mtrunc).step_by(dist4) {
-            let mut offset = offset;
-
-            for _ in 0..dist {
+            for offset in offset..offset + dist {
                 // TODO: maybe in rust not faster
                 // TODO: bound checks
                 // fwht4(data[i:], dist) inlined...
@@ -471,8 +469,6 @@ fn fwht(data: &mut [u8; ORDER], m: usize, mtrunc: usize) {
                 data[offset + dist] = t1;
                 data[offset + dist * 2] = t2;
                 data[offset + dist * 3] = t3;
-
-                offset += 1
             }
         }
         dist = dist4;
