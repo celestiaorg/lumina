@@ -1,4 +1,4 @@
-module github.com/eigerco/leopard-codec
+module github.com/celestiaorg/leopard-codec
 
 go 1.22.0
 
