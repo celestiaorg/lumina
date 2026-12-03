@@ -9,7 +9,7 @@ import (
 )
 
 //export encode
-func encode(ptr **byte, shard_size uint, data_shards uint, total_shards uint) int {
+func encode(ptr **byte, shard_size uint, data_shards uint, total_shards uint, gf16 uint) int {
 	input := unsafe.Slice(ptr, total_shards)
 	shards := make([][]byte, total_shards)
 
@@ -21,7 +21,11 @@ func encode(ptr **byte, shard_size uint, data_shards uint, total_shards uint) in
 	}
 
 	// create the codec and encode
-	codec, err := reedsolomon.New(int(data_shards), int(total_shards-data_shards), reedsolomon.WithLeopardGF(true))
+	opt := reedsolomon.WithLeopardGF(true)
+	if gf16 != 0 {
+		opt = reedsolomon.WithLeopardGF16(true)
+	}
+	codec, err := reedsolomon.New(int(data_shards), int(total_shards-data_shards), opt)
 	if err != nil {
 		return -1
 	}
