@@ -17,7 +17,9 @@ IEEE Trans. on Information Theory, pp. 6284-6299, November, 2016.
 
 The leopard algorithm uses either 8-bit or 16-bit Galois fields with Cantor basis.
 The 8-bit implementation is used with up to 256 total shards and the 16-bit one when more
-shards are needed (up to 65536), the same way as in the `klauspost/reedsolomon`.
+shards are needed (up to 65536), the same way as in the `klauspost/reedsolomon`
+with `WithLeopardGF(true)`.
+`Leopard<Gf8>` and `Leopard<Gf16>` always use the given one, `Leopard<Gf16>` being the same as `WithLeopardGF16(true)`.
 
 - [x] Encoding parity shards using 8-bit leopard algorithm
 - [x] Reconstructing shards using 8-bit leopard algorithm

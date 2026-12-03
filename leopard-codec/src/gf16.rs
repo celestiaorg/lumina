@@ -17,7 +17,8 @@ static TABLES: LazyLock<Tables> = LazyLock::new(Tables::new);
 
 /// 16-bit field. Each 64 bytes of a shard hold 32 elements, with the low bytes
 /// of the elements in the first half and the high bytes in the second half.
-pub(crate) struct Gf16;
+#[derive(Debug, Clone, Copy)]
+pub struct Gf16;
 
 impl Field for Gf16 {
     type Elem = u16;
@@ -146,7 +147,7 @@ impl Tables {
 
         let mut log_walsh = log.clone();
         log_walsh[0] = 0;
-        fwht::<Gf16>(&mut log_walsh, ORDER, ORDER);
+        fwht::<Gf16>(&mut log_walsh, ORDER);
 
         Self {
             log,
@@ -172,5 +173,76 @@ fn mul_log(log: &[u16], exp: &[u16], a: u16, log_b: u16) -> u16 {
         0
     } else {
         exp[add_mod(log[a as usize], log_b) as usize]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // a * b, for b != 0
+    fn mul(a: u16, b: u16) -> u16 {
+        mul_log(&TABLES.log, &TABLES.exp, a, TABLES.log[b as usize])
+    }
+
+    // converts the element from the Cantor basis to the polynomial one
+    fn to_poly(x: u16) -> u16 {
+        (0..BITS)
+            .filter(|i| x >> i & 1 == 1)
+            .fold(0, |acc, i| acc ^ CANTOR_BASIS[i])
+    }
+
+    // carry-less multiplication modulo POLYNOMIAL
+    fn poly_mul(a: u16, b: u16) -> u16 {
+        let mut a = a as usize;
+        let mut product = 0;
+        for i in 0..BITS {
+            if b >> i & 1 == 1 {
+                product ^= a;
+            }
+            a <<= 1;
+            if a >= ORDER {
+                a ^= POLYNOMIAL;
+            }
+        }
+        product as u16
+    }
+
+    #[test]
+    fn mul_matches_polynomial_multiplication() {
+        let multipliers = (0..BITS)
+            .map(|i| 1 << i)
+            .chain(CANTOR_BASIS)
+            .chain([3, 0x00FF, 0x0100, 0x1234, 0x318A, 0xFFFE, 0xFFFF]);
+
+        for b in multipliers {
+            for a in 0..=u16::MAX {
+                assert_eq!(
+                    to_poly(mul(a, b)),
+                    poly_mul(to_poly(a), to_poly(b)),
+                    "{a} * {b}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn mul_known_value() {
+        // from rsema1d of lumina, where it comes from the Go implementation
+        assert_eq!(mul(0x0100, 0x318A), 0xAC4C);
+    }
+
+    #[test]
+    fn log_and_exp_are_inverse() {
+        let Tables { log, exp, .. } = &*TABLES;
+
+        assert_eq!(log[0], MODULUS);
+        assert_eq!(exp[0], 1);
+        assert_eq!(exp[MODULUS as usize], 1);
+
+        for x in 1..=u16::MAX {
+            assert!(log[x as usize] < MODULUS);
+            assert_eq!(exp[log[x as usize] as usize], x);
+        }
     }
 }
