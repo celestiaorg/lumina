@@ -1,7 +1,7 @@
 use std::array;
 use std::sync::LazyLock;
 
-use crate::{add_mod, fwht, mul_log, BITS, MODULUS, ORDER};
+use crate::{add_mod, fwht, mul_log, Gf8, BITS, MODULUS, ORDER};
 
 include!(concat!(env!("OUT_DIR"), "/table.rs"));
 
@@ -83,7 +83,7 @@ fn init_log_walsh_table() -> [u8; ORDER] {
         *log_walsh = log;
     }
 
-    fwht(&mut log_walsh, ORDER, ORDER);
+    fwht::<Gf8>(&mut log_walsh, ORDER, ORDER);
 
     log_walsh
 }
