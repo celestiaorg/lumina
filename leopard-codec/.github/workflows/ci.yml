@@ -25,7 +25,7 @@ jobs:
     - name: Install Go
       uses: actions/setup-go@v4
       with:
-        go-version: '1.22.x'
+        go-version: '1.27.x'
 
     - name: Run clippy for native
       run: cargo clippy --all-features --all-targets
@@ -47,7 +47,7 @@ jobs:
     - name: Install Go
       uses: actions/setup-go@v4
       with:
-        go-version: '1.22.x'
+        go-version: '1.27.x'
 
     - name: Run rustdoc check
       env:
@@ -80,7 +80,7 @@ jobs:
     - name: Install Go
       uses: actions/setup-go@v4
       with:
-        go-version: '1.22.x'
+        go-version: '1.27.x'
 
     - name: Run tests
       run: cargo test --all-features
@@ -106,7 +106,7 @@ jobs:
     - name: Install Go
       uses: actions/setup-go@v4
       with:
-        go-version: '1.22.x'
+        go-version: '1.27.x'
 
     - name: Check for unused dependencies
       run: cargo udeps --all-features --all-targets
