@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/celestiaorg/leopard-codec/compare/leopard-codec-v0.2.0...leopard-codec-v0.3.0) - 2026-12-03
+
+### Added
+
+- [**breaking**] support more than 256 shards with the 16-bit field ([#18](https://github.com/celestiaorg/leopard-codec/pull/18))
+
+### Fixed
+
+- [**breaking**] validate shard amounts in encode and reconstruct ([#16](https://github.com/celestiaorg/leopard-codec/pull/16))
+
+### Other
+
+- use the default GITHUB_TOKEN instead of a PAT for release-plz ([#26](https://github.com/celestiaorg/leopard-codec/pull/26))
+- add CODEOWNERS ([#25](https://github.com/celestiaorg/leopard-codec/pull/25))
+- use crates.io trusted publishing ([#24](https://github.com/celestiaorg/leopard-codec/pull/24))
+- *(deps)* bump rand ([#15](https://github.com/celestiaorg/leopard-codec/pull/15))
+- limit GITHUB_TOKEN permissions in CI workflow ([#20](https://github.com/celestiaorg/leopard-codec/pull/20))
+- disable default features for deps ([#14](https://github.com/celestiaorg/leopard-codec/pull/14))
+- pin rust toolchain and fix clippy ([#17](https://github.com/celestiaorg/leopard-codec/pull/17))
+
 ## [0.2.0](https://github.com/celestiaorg/leopard-codec/compare/leopard-codec-v0.1.0...leopard-codec-v0.2.0) - 2025-09-09
 
 ### Added
