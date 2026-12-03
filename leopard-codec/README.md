@@ -26,6 +26,20 @@ with `WithLeopardGF(true)`.
 - [x] Encoding parity shards using 16-bit leopard algorithm
 - [x] Reconstructing shards using 16-bit leopard algorithm
 
+## Testing
+
+The tests compare the results with the ones of `klauspost/reedsolomon`, so Go is needed to run them.
+
+```sh
+cargo test
+```
+
+The same comparison on arbitrary input can be fuzzed with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz). The Go runtime and the sanitizer keep a lot of memory around, so the default limit of libFuzzer needs to be raised.
+
+```sh
+cargo +nightly fuzz run differential -- -rss_limit_mb=4096
+```
+
 ## Contributing
 
 We welcome contributions! Please fork the repository and submit a pull request.

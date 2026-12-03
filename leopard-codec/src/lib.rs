@@ -179,6 +179,9 @@ impl<F: Field> Leopard<F> {
         let shard_size = check_shards(&shards, true)?;
 
         let present_shards = shards.iter().filter(|shard| !shard.is_empty()).count();
+        if present_shards == 0 {
+            return Err(LeopardError::EmptyShards);
+        }
         if present_shards == shards.len() {
             // all shards present, nothing to do
             return Ok(());
@@ -274,11 +277,11 @@ fn encode_inner<F: Field>(shards: &mut [&mut [u8]], data_shards: usize, shard_si
 
 /// Validates shards amounts.
 fn check_params(total_shards: usize, data_shards: usize, order: usize) -> Result<()> {
-    if total_shards > gf16::ORDER {
-        return Err(LeopardError::MaxShardNumberExceeded(total_shards));
-    }
     if data_shards == 0 || data_shards >= total_shards {
         return Err(LeopardError::InvalidDataShards(data_shards, total_shards));
+    }
+    if total_shards > gf16::ORDER {
+        return Err(LeopardError::MaxShardNumberExceeded(total_shards));
     }
     let parity_shards = total_shards - data_shards;
     if is_encode_buf_overflow(data_shards, parity_shards, order) {
@@ -914,7 +917,6 @@ fn slice_xor(mut input: impl Buf, mut output: &mut [u8]) {
 mod tests {
     use std::panic::catch_unwind;
 
-    use proptest::{collection, option, sample};
     use rand::{rngs::StdRng, seq::index, Fill, Rng, SeedableRng};
     use test_strategy::{proptest, Arbitrary};
 
@@ -992,7 +994,7 @@ mod tests {
         encode_as(&mut shards, data_shards, gf16).unwrap();
 
         let mut expected = test_shards;
-        go_encode_as(&mut expected, data_shards, shard_size, gf16);
+        go_encode_as(&mut expected, data_shards, gf16);
 
         if expected != shards {
             panic!("Go and Rust encoding differ for {input:#?}")
@@ -1113,7 +1115,7 @@ mod tests {
         let mut encoded = random_shards(rng, total_shards, shard_size);
         let mut expected = encoded.clone();
         encode(&mut encoded, data_shards).unwrap();
-        go_leopard::encode(&mut expected, data_shards, shard_size).unwrap();
+        go_leopard::encode(&mut expected, data_shards).unwrap();
         assert!(encoded == expected, "{data_shards} {parity_shards}");
 
         for missing in erasure_patterns(data_shards, parity_shards) {
@@ -1155,7 +1157,7 @@ mod tests {
             let mut expected = encoded.clone();
             let codec = Leopard::<Gf16>::new(data_shards, parity_shards).unwrap();
             codec.encode(&mut encoded).unwrap();
-            go_leopard::encode_gf16(&mut expected, data_shards, shard_size).unwrap();
+            go_leopard::encode_gf16(&mut expected, data_shards).unwrap();
             assert!(encoded == expected, "{data_shards} {parity_shards}");
 
             for missing in erasure_patterns(data_shards, parity_shards) {
@@ -1231,7 +1233,9 @@ mod tests {
                     let present = total_shards - missing.count_ones() as usize;
 
                     let res = reconstruct_as(&mut shards, data_shards, gf16);
-                    if present < data_shards {
+                    if present == 0 {
+                        assert!(matches!(res, Err(LeopardError::EmptyShards)), "{res:?}");
+                    } else if present < data_shards {
                         assert!(
                             matches!(res, Err(LeopardError::TooFewShards(p, d)) if p == present && d == data_shards),
                             "{data_shards} {parity_shards} {missing:b} {res:?}"
@@ -1604,80 +1608,6 @@ mod tests {
         assert!(shards == vecs);
     }
 
-    /// Errors are expected, panics are bugs.
-    #[proptest]
-    fn arbitrary_input_never_panics(
-        #[strategy(0usize..=300)] total_shards: usize,
-        #[strategy(0usize..=300)] data_shards: usize,
-        #[strategy(sample::select(vec![0usize, 1, 63, 64, 128]))] shard_size: usize,
-        #[strategy(option::of((0usize..300, sample::select(vec![0usize, 1, 64, 128]))))]
-        odd_shard: Option<(usize, usize)>,
-        #[strategy(collection::vec(0usize..300, 0..150))] missing: Vec<usize>,
-        gf16: bool,
-        seed: u64,
-    ) {
-        check_never_panics(
-            total_shards,
-            data_shards,
-            shard_size,
-            odd_shard,
-            missing,
-            gf16,
-            seed,
-        );
-    }
-
-    /// Large amounts of shards, valid apart from the overflow, as invalid input
-    /// is covered by `arbitrary_input_never_panics`.
-    #[proptest(cases = 16)]
-    fn arbitrary_input_never_panics_large(
-        #[strategy(1..gf16::ORDER)] data_shards: usize,
-        #[strategy(1..=gf16::ORDER - #data_shards)] parity_shards: usize,
-        #[strategy(sample::select(vec![64usize, 128]))] shard_size: usize,
-        #[strategy(collection::vec(0..#data_shards + #parity_shards, 0..=#parity_shards))]
-        missing: Vec<usize>,
-        gf16: bool,
-        seed: u64,
-    ) {
-        check_never_panics(
-            data_shards + parity_shards,
-            data_shards,
-            shard_size,
-            None,
-            missing,
-            gf16,
-            seed,
-        );
-    }
-
-    fn check_never_panics(
-        total_shards: usize,
-        data_shards: usize,
-        shard_size: usize,
-        odd_shard: Option<(usize, usize)>,
-        missing: Vec<usize>,
-        gf16: bool,
-        seed: u64,
-    ) {
-        let mut rng = StdRng::seed_from_u64(seed);
-        let mut shards = random_shards(&mut rng, total_shards, shard_size);
-        if let Some((idx, size)) = odd_shard.filter(|_| total_shards > 0) {
-            shards[idx % total_shards] = vec![0; size];
-        }
-
-        let encoded = encode_as(&mut shards, data_shards, gf16);
-        let expected = shards.clone();
-
-        for idx in missing.into_iter().filter(|&idx| idx < total_shards) {
-            shards[idx] = vec![];
-        }
-        let reconstructed = reconstruct_as(&mut shards, data_shards, gf16);
-
-        if encoded.is_ok() && reconstructed.is_ok() {
-            assert!(shards == expected, "roundtrip failed");
-        }
-    }
-
     #[test]
     fn overflow_detection() {
         for data_shards in 1..ORDER {
@@ -1804,11 +1734,11 @@ mod tests {
         }
     }
 
-    fn go_encode_as(shards: &mut [Vec<u8>], data_shards: usize, shard_size: usize, gf16: bool) {
+    fn go_encode_as(shards: &mut [Vec<u8>], data_shards: usize, gf16: bool) {
         if gf16 {
-            go_leopard::encode_gf16(shards, data_shards, shard_size).unwrap()
+            go_leopard::encode_gf16(shards, data_shards).unwrap()
         } else {
-            go_leopard::encode(shards, data_shards, shard_size).unwrap()
+            go_leopard::encode(shards, data_shards).unwrap()
         }
     }
 
