@@ -113,6 +113,8 @@ enum RequestError {
     OpenStreamFailed(#[from] libp2p_stream::OpenStreamError),
     #[error("IO error: {0}")]
     Io(#[from] io::Error),
+    #[error("Response exceeds {0} bytes")]
+    ResponseTooLarge(usize),
 }
 
 impl<S> Client<S>
@@ -396,12 +398,19 @@ where
                 let stream_ctrl = self.stream_ctrl.clone();
                 let raw_req = req.encode();
                 let protocol_id = req.protocol_id(&self.network_id);
+                let max_resp_size = req.max_response_size();
                 let cancellation_token = req.cancellation_token.clone();
 
                 self.ongoing_reqs_tasks.push(Box::pin(
                     cancellation_token.run_until_cancelled_owned(async move {
-                        let res =
-                            request_response_task(stream_ctrl, peer_id, raw_req, protocol_id).await;
+                        let res = request_response_task(
+                            stream_ctrl,
+                            peer_id,
+                            raw_req,
+                            protocol_id,
+                            max_resp_size,
+                        )
+                        .await;
 
                         (id, peer_id, res)
                     }),
@@ -541,6 +550,15 @@ impl Request {
         }
     }
 
+    fn max_response_size(&self) -> usize {
+        match &self.ctx {
+            RequestContext::Row(_) => Row::max_response_size(&self.dah),
+            RequestContext::Sample(_) => Sample::max_response_size(&self.dah),
+            RequestContext::NamespaceData(_) => NamespaceData::max_response_size(&self.dah),
+            RequestContext::Eds(_) => ExtendedDataSquare::max_response_size(&self.dah),
+        }
+    }
+
     fn decrease_tries(&mut self) {
         self.tries_left = self.tries_left.saturating_sub(1)
     }
@@ -621,6 +639,7 @@ async fn request_response_task(
     peer_id: PeerId,
     raw_req: Vec<u8>,
     protocol_id: StreamProtocol,
+    max_resp_size: usize,
 ) -> Result<Vec<u8>, RequestError> {
     // We have a lower timeout on just opening the stream in order to retry
     // quicker with another peer when remote peer has some network issues.
@@ -641,13 +660,12 @@ async fn request_response_task(
 
     let (status, data) = timeout(RECV_RESP_TIMEOUT, async {
         let status = read_status(&mut stream).await?;
-        let mut data = Vec::new();
 
-        if status == ProtoStatus::Ok as i32 {
-            // NOTE: We could limit the receiving size but we don't,
-            // as celestia's blocks keep growing, so big responses are expected
-            stream.read_to_end(&mut data).await?;
-        }
+        let data = if status == ProtoStatus::Ok as i32 {
+            read_response(&mut stream, max_resp_size).await?
+        } else {
+            Vec::new()
+        };
 
         Result::<_, RequestError>::Ok((status, data))
     })
@@ -661,6 +679,20 @@ async fn request_response_task(
         Ok(ProtoStatus::Invalid) => Err(RequestError::InvalidStatus(status)),
         Err(prost::UnknownEnumValue(val)) => Err(RequestError::InvalidStatus(val)),
     }
+}
+
+async fn read_response<T>(io: &mut T, max_size: usize) -> Result<Vec<u8>, RequestError>
+where
+    T: AsyncRead + Unpin + Send,
+{
+    let mut data = Vec::new();
+    io.take(max_size as u64 + 1).read_to_end(&mut data).await?;
+
+    if data.len() > max_size {
+        return Err(RequestError::ResponseTooLarge(max_size));
+    }
+
+    Ok(data)
 }
 
 async fn read_varint<T>(io: &mut T) -> io::Result<usize>
@@ -701,4 +733,24 @@ where
     })?;
 
     Ok(resp.status)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures::io::Cursor;
+    use lumina_utils::test_utils::async_test;
+
+    #[async_test]
+    async fn read_response_limit() {
+        let data = vec![1u8; 100];
+
+        let read = read_response(&mut Cursor::new(&data), 100).await.unwrap();
+        assert_eq!(read, data);
+
+        let err = read_response(&mut Cursor::new(&data), 99)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, RequestError::ResponseTooLarge(99)));
+    }
 }
