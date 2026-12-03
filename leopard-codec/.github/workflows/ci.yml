@@ -33,6 +33,9 @@ jobs:
     - name: Run clippy for wasm32
       run: cargo clippy --all-features --target wasm32-unknown-unknown
 
+    - name: Run clippy for the fuzz target
+      run: cargo clippy --locked --manifest-path fuzz/Cargo.toml --all-targets
+
 
   docs:
     runs-on: ubuntu-latest

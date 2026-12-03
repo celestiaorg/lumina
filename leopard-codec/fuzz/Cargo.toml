@@ -1,0 +1,24 @@
+[package]
+name = "leopard-codec-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+go-leopard = { path = "../go-leopard" }
+leopard-codec = { path = ".." }
+libfuzzer-sys = "0.4"
+
+[[bin]]
+name = "differential"
+path = "fuzz_targets/differential.rs"
+test = false
+doc = false
+bench = false
+
+# not a member of the workspace of leopard-codec
+[workspace]
