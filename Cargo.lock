@@ -3166,9 +3166,9 @@ checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 
 [[package]]
 name = "leopard-codec"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b397c7217467c5e5582fe413bc2f0e9f804367af8bc0f0374dc966f99d00f9c"
+checksum = "a1a7af795c42fe853db3123f137aaab481eeb8ee208bb0f7c5041bb84a4d8375"
 dependencies = [
  "bytes",
  "thiserror 2.0.18",
