@@ -89,6 +89,44 @@ jobs:
       run: cargo test --all-features
 
 
+  coverage:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup toolchain
+      uses: actions-rust-lang/setup-rust-toolchain@v1
+      with:
+        components: llvm-tools-preview
+
+    - name: Install cargo-llvm-cov and cargo-nextest
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-llvm-cov,cargo-nextest
+
+    - name: Install Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.27.x'
+
+    - name: Generate coverage report
+      # go-leopard is a test-only helper wrapping the Go implementation
+      # nextest runs each test in its own process: test threads sharing a process
+      # contend on the atomic coverage counters, which is over 10x slower
+      run: cargo llvm-cov nextest --all-features --ignore-filename-regex 'go-leopard/' --lcov --output-path lcov.info
+      env:
+        # more cases don't add coverage
+        PROPTEST_CASES: 16
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        files: lcov.info
+        token: ${{ secrets.CODECOV_TOKEN }}
+        fail_ci_if_error: true
+
+
   unused-deps:
     runs-on: ubuntu-latest
     name: unused dependencies
