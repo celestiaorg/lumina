@@ -1,0 +1,4 @@
+# https://docs.codecov.com/docs/codecovyml-reference
+
+# Don't post coverage report comments on pull requests.
+comment: false
