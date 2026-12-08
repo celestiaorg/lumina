@@ -22,7 +22,7 @@ edition = "2024"
 
 [workspace.dependencies]
 blockstore = "0.8"
-leopard-codec = "0.2"
+leopard-codec = "0.3"
 lumina-node = { version = "=1.3.0", path = "node" }
 lumina-node-wasm = { version = "=1.3.0", path = "node-wasm" }
 lumina-utils = { version = "=1.3.0", path = "utils" }
