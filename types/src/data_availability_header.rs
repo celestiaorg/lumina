@@ -151,6 +151,18 @@ impl DataAvailabilityHeader {
         Ok(row_root.contains::<NamespacedSha2Hasher>(*namespace))
     }
 
+    /// Get the indexes and roots of the rows which namespace range contains provided namespace.
+    ///
+    /// Such a row doesn't have to hold any share of the namespace.
+    pub fn rows_containing(
+        &self,
+        namespace: Namespace,
+    ) -> impl Iterator<Item = (u16, &NamespacedHash)> {
+        (0..=u16::MAX)
+            .zip(&self.row_roots)
+            .filter(move |(_, root)| root.contains::<NamespacedSha2Hasher>(*namespace))
+    }
+
     /// Get the a root of the column with the given index.
     pub fn column_root(&self, column: u16) -> Option<NamespacedHash> {
         let column = usize::from(column);
@@ -524,6 +536,33 @@ mod tests {
             "/////////////////////////////////////////////////////////////////////////////5iieeroHBMfF+sER3JpvROIeEJZjbY+TRE0ntADQLL3"
           ]
         }"#).unwrap()
+    }
+
+    #[test]
+    fn rows_containing() {
+        let eds = crate::test_utils::generate_dummy_eds(8);
+        let dah = DataAvailabilityHeader::from_eds(&eds);
+
+        let mut namespaces: Vec<_> = eds.data_square().iter().map(|s| s.namespace()).collect();
+        namespaces.dedup();
+
+        for ns in namespaces {
+            let rows: Vec<_> = dah.rows_containing(ns).collect();
+            let expected: Vec<_> = (0..dah.square_width())
+                .filter(|&row| dah.row_contains(row, ns).unwrap())
+                .map(|row| (row, &dah.row_roots()[usize::from(row)]))
+                .collect();
+
+            assert!(!rows.is_empty());
+            assert_eq!(rows, expected);
+        }
+
+        // rows of parity data are the only ones not ignoring the parity namespace
+        let parity_rows: Vec<_> = dah
+            .rows_containing(Namespace::PARITY_SHARE)
+            .map(|(row, _)| row)
+            .collect();
+        assert_eq!(parity_rows, [4, 5, 6, 7]);
     }
 
     #[test]
