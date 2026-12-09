@@ -2,9 +2,9 @@ use std::ops::{Deref, DerefMut};
 
 use celestia_proto::celestia::core::v1::proof::NmtProof as RawNmtProof;
 use celestia_proto::proof::pb::Proof as RawProof;
-use nmt_rs::NamespaceId;
 use nmt_rs::simple_merkle::error::RangeProofError;
 use nmt_rs::simple_merkle::proof::Proof as NmtProof;
+use nmt_rs::{NamespaceId, RangeCompleteness};
 use serde::{Deserialize, Serialize};
 use tendermint_proto::Protobuf;
 
@@ -130,6 +130,26 @@ impl NamespaceProof {
         let leaf = NamespacedHash::with_min_and_max_ns(leaf_namespace, leaf_namespace);
         self.ensure_nodes_ordered(&leaf)?;
         self.0.verify_range(root, raw_leaves, leaf_namespace)
+    }
+
+    /// Verify the raw leaves like [`NamespaceProof::verify_range`] and tell, for each
+    /// side of the range, if it has all the leaves of the namespace on that side.
+    ///
+    /// In a row of the [`ExtendedDataSquare`] the parity shares don't count, so a
+    /// range complete on the right means that the row has no more shares of the
+    /// namespace, not that the block has no more of them.
+    ///
+    /// [`ExtendedDataSquare`]: crate::ExtendedDataSquare
+    pub fn verify_range_completeness(
+        &self,
+        root: &NamespacedHash,
+        raw_leaves: &[impl AsRef<[u8]>],
+        leaf_namespace: NamespaceId<NS_SIZE>,
+    ) -> Result<RangeCompleteness, RangeProofError> {
+        let leaf = NamespacedHash::with_min_and_max_ns(leaf_namespace, leaf_namespace);
+        self.ensure_nodes_ordered(&leaf)?;
+        self.0
+            .verify_range_completeness(root, raw_leaves, leaf_namespace)
     }
 
     /// Verify that the raw leaves are all the leaves of the given namespace in the

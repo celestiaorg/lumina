@@ -4262,8 +4262,7 @@ dependencies = [
 [[package]]
 name = "nmt-rs"
 version = "0.2.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7067830c15edb9f68f9964512a930a3831997bd6dbe96378df2e78b2b89de0e"
+source = "git+https://github.com/Sovereign-Labs/nmt-rs?rev=4fe8764721db357ecde927405cd9263e62bbe4b4#4fe8764721db357ecde927405cd9263e62bbe4b4"
 dependencies = [
  "borsh",
  "bytes",
