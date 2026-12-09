@@ -560,7 +560,23 @@ impl From<Blob> for RawBlob {
     }
 }
 
-fn shares_needed_for_blob(blob_len: usize, has_signer: bool) -> usize {
+/// Get the amount of shares that a blob of given length occupies in a square.
+///
+/// The first share of a blob with a signer, i.e. of share version 1 or 2, holds
+/// less data, as it also holds the signer.
+///
+/// # Example
+///
+/// ```
+/// use celestia_types::blob::{Blob, shares_needed_for_blob};
+/// # use celestia_types::nmt::Namespace;
+/// # let namespace = Namespace::new_v0(&[1, 2, 3, 4, 5]).expect("Invalid namespace");
+///
+/// let blob = Blob::new(namespace, vec![1; 1000], None).unwrap();
+///
+/// assert_eq!(shares_needed_for_blob(1000, false), blob.to_shares().unwrap().len());
+/// ```
+pub fn shares_needed_for_blob(blob_len: usize, has_signer: bool) -> usize {
     let mut first_share_content = appconsts::FIRST_SPARSE_SHARE_CONTENT_SIZE;
     if has_signer {
         first_share_content -= appconsts::SIGNER_SIZE;
@@ -705,6 +721,25 @@ mod tests {
         for size in [1, 458, 459, 478, 479, 940, 941, 960, 961] {
             let blob = Blob::new(ns, vec![7; size], Some(signer)).unwrap();
             assert_eq!(blob.shares_len(), blob.to_shares().unwrap().len(), "{size}");
+        }
+    }
+
+    #[test]
+    fn shares_needed_for_blob_matches_encoding() {
+        let ns = Namespace::new_v0(&[1, 2, 3]).unwrap();
+        let signer = AccAddress::from([1; 20]);
+        for size in [1, 458, 459, 478, 479, 940, 941, 960, 961] {
+            for signer in [None, Some(signer)] {
+                let shares = Blob::new(ns, vec![7; size], signer)
+                    .unwrap()
+                    .to_shares()
+                    .unwrap();
+                assert_eq!(
+                    shares_needed_for_blob(size, signer.is_some()),
+                    shares.len(),
+                    "{size} {signer:?}"
+                );
+            }
         }
     }
 

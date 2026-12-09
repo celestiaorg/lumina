@@ -159,6 +159,14 @@ impl Share {
         }
     }
 
+    /// Returns true if the share is a padding share, i.e. it starts a sequence of zero length.
+    ///
+    /// Namespace padding, primary reserved padding and tail padding shares all look
+    /// like that, they differ only in the [`Namespace`] they are in.
+    pub fn is_padding(&self) -> bool {
+        self.sequence_length() == Some(0)
+    }
+
     /// Get the `signer` part of share if it's first in the sequence of sparse shares and `share_version` supprots
     /// it. Otherwise returns `None`
     pub fn signer(&self) -> Option<AccAddress> {
@@ -384,6 +392,27 @@ mod tests {
             ]
             .concat()
         );
+    }
+
+    #[test]
+    fn is_padding() {
+        let ns = Namespace::new_v0(b"foo").unwrap();
+        // namespace, info byte of a sequence start and zero sequence length
+        let padding = [
+            ns.as_bytes(),
+            &[1],
+            &[0; appconsts::SHARE_SIZE - NS_SIZE - 1],
+        ]
+        .concat();
+        let blob_shares = Blob::new(ns, vec![7; 512], None)
+            .unwrap()
+            .to_shares()
+            .unwrap();
+
+        assert!(Share::from_raw(&padding).unwrap().is_padding());
+        assert!(!blob_shares[0].is_padding());
+        assert!(!blob_shares[1].is_padding());
+        assert!(!Share::parity(&padding).unwrap().is_padding());
     }
 
     #[test]
