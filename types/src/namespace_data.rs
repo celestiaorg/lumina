@@ -15,6 +15,10 @@ use crate::nmt::{NS_SIZE, Namespace};
 use crate::row_namespace_data::{RowNamespaceData, RowNamespaceDataId};
 use crate::{DataAvailabilityHeader, Error, Result, Share, ShareSequences, bail_verification};
 
+mod read_proof;
+
+pub use self::read_proof::{NamespaceReadProof, ProvenSequence};
+
 /// Number of bytes needed to represent [`RowNamespaceDataId`] in `multihash`.
 pub const NAMESPACE_DATA_ID_SIZE: usize = EDS_ID_SIZE + NS_SIZE;
 
