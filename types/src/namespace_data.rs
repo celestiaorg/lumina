@@ -54,12 +54,11 @@ impl NamespaceData {
     }
 
     /// Iterate over the sequences of shares in all the rows, i.e. over the blobs
-    /// and the padding shares of the namespace.
+    /// and the padding shares of the namespace. See [`ShareSequences`] for what a
+    /// sequence can be. Yields nothing for a reserved namespace.
     ///
-    /// [`ShareSequence::range`] is relative to the shares of the namespace, not to
-    /// the data square: index 0 is the first share of the namespace in its first
-    /// row, and the indexes continue across rows in order. It is not a position in
-    /// the [`ExtendedDataSquare`].
+    /// [`ShareSequence::range`] counts the shares of the namespace across its rows,
+    /// starting from 0. It is not a position in the [`ExtendedDataSquare`].
     ///
     /// This doesn't prove anything about the shares, see [`NamespaceData::verify`].
     ///
@@ -72,8 +71,11 @@ impl NamespaceData {
     /// Verify the namespace data against roots from DAH
     ///
     /// Successful verification proves that the rows hold all the shares of the
-    /// namespace in the block, in order. All the blobs published in the namespace
-    /// and their signers can then be read from the shares.
+    /// namespace in the square `dah` commits to, in order. The block height of `id`
+    /// is not used, and `dah` has to come from a verified header.
+    ///
+    /// All the blobs published in the namespace and their signers can then be read
+    /// from the shares.
     ///
     /// # Example
     ///
@@ -99,11 +101,12 @@ impl NamespaceData {
     /// for sequence in data.sequences() {
     ///     // an error means that the sequence is malformed or has an unsupported share version
     ///     let Ok(sequence) = sequence else { continue };
-    ///     if sequence.is_padding() {
+    ///     // fails on a padding share, or e.g. on a share version 2 blob of the wrong length
+    ///     let Ok(blob) = Blob::reconstruct(sequence.shares) else { continue };
+    ///     if blob.fibre_commitment().is_some() {
+    ///         // share version 2: `blob.data` is a Fibre commitment, not the data
     ///         continue;
     ///     }
-    ///     // a well formed sequence can still fail, e.g. a share version 2 blob of the wrong length
-    ///     let Ok(blob) = Blob::reconstruct(sequence.shares) else { continue };
     ///     println!("blob of {} bytes signed by {:?}", blob.data.len(), blob.signer);
     /// }
     /// ```
