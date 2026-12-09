@@ -119,6 +119,14 @@ impl NamespaceData {
             return Err(Error::NamespaceDataTooLarge);
         }
 
+        // `square_width` panics on such a header, which is not validated on decoding
+        if dah.row_roots().len() > usize::from(u16::MAX) {
+            bail_verification!(
+                "data availability header has too many rows: {}",
+                dah.row_roots().len()
+            );
+        }
+
         let row_idxs = (0..dah.square_width())
             .filter(|&row| dah.row_contains(row, id.namespace).unwrap_or(false))
             .collect::<Vec<_>>();
@@ -241,6 +249,21 @@ mod tests {
 
         data.rows.pop();
         data.verify(id, &dah).unwrap_err();
+    }
+
+    #[test]
+    fn verify_oversized_dah() {
+        let roots = vec![vec![0; crate::nmt::NAMESPACED_HASH_SIZE]; usize::from(u16::MAX) + 1];
+        let dah = DataAvailabilityHeader::try_from(
+            celestia_proto::celestia::core::v1::da::DataAvailabilityHeader {
+                row_roots: roots.clone(),
+                column_roots: roots,
+            },
+        )
+        .unwrap();
+        let id = NamespaceDataId::new(Namespace::new_v0(&[1]).unwrap(), 1).unwrap();
+
+        NamespaceData::new(vec![]).verify(id, &dah).unwrap_err();
     }
 
     /// Namespace data of the second of three namespaces in a square, spanning three rows.
