@@ -215,7 +215,9 @@ impl NamespaceDataId {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blob::Commitment;
     use crate::consts::appconsts;
+    use crate::state::AccAddress;
     use crate::test_utils::{generate_dummy_eds, random_bytes};
     use crate::{Blob, ExtendedDataSquare};
 
@@ -268,8 +270,8 @@ mod tests {
 
     /// Namespace data of the second of three namespaces in a square, spanning three rows.
     ///
-    /// The namespace holds an unsigned blob of 3 shares, a padding share, and
-    /// signed blobs of 2 and 1 shares.
+    /// The namespace holds an unsigned blob of 3 shares, a padding share, signed
+    /// blobs of 2 and 1 shares, and a share version 2 blob with its padding share.
     fn namespace_data_with_blobs() -> (
         NamespaceData,
         NamespaceDataId,
@@ -281,10 +283,11 @@ mod tests {
             let len = appconsts::CONTINUATION_SPARSE_SHARE_CONTENT_SIZE * (shares - 1) + 1;
             Blob::new(ns, random_bytes(len), signer.map(Into::into)).unwrap()
         };
-        let padding = |ns: Namespace, amount| {
+        // namespace padding has the share version of the blob preceding it
+        let padding = |ns: Namespace, version: u8, amount| {
             let share = [
                 ns.as_bytes(),
-                &[1],
+                &[(version << 1) | 1],
                 &[0; appconsts::SHARE_SIZE - NS_SIZE - 1],
             ]
             .concat();
@@ -298,19 +301,36 @@ mod tests {
                 .collect()
         };
 
+        let fibre = {
+            let data = random_bytes(36);
+            let signer = Some(AccAddress::from([9; 20]));
+            let version = appconsts::SHARE_VERSION_TWO;
+            Blob {
+                namespace: ns(2),
+                commitment: Commitment::from_blob(ns(2), &data, version, signer.as_ref()).unwrap(),
+                data,
+                share_version: version,
+                index: None,
+                signer,
+            }
+        };
+
         let blobs = vec![
             blob(ns(2), 3, None),
             blob(ns(2), 2, Some([7; 20])),
             blob(ns(2), 1, Some([8; 20])),
+            fibre,
         ];
         let ods = [
             to_raw(&blob(ns(1), 2, None)),
             to_raw(&blobs[0]),
-            padding(ns(2), 1),
+            padding(ns(2), appconsts::SHARE_VERSION_ZERO, 1),
             to_raw(&blobs[1]),
             to_raw(&blobs[2]),
+            to_raw(&blobs[3]),
+            padding(ns(2), appconsts::SHARE_VERSION_TWO, 1),
             to_raw(&blob(ns(3), 2, None)),
-            padding(Namespace::TAIL_PADDING, 5),
+            padding(Namespace::TAIL_PADDING, appconsts::SHARE_VERSION_ZERO, 3),
         ]
         .concat();
 
@@ -336,7 +356,7 @@ mod tests {
 
         let sequences: Vec<_> = data.sequences().collect::<Result<_>>().unwrap();
         let ranges: Vec<_> = sequences.iter().map(|seq| seq.range.clone()).collect();
-        assert_eq!(ranges, [0..3, 3..4, 4..6, 6..7]);
+        assert_eq!(ranges, [0..3, 3..4, 4..6, 6..7, 7..8, 8..9]);
 
         let reconstructed: Vec<_> = sequences
             .into_iter()
@@ -347,6 +367,10 @@ mod tests {
         assert_eq!(reconstructed[0].signer, None);
         assert_eq!(reconstructed[1].signer, Some([7; 20].into()));
         assert_eq!(reconstructed[2].signer, Some([8; 20].into()));
+        // a share version 2 blob comes out like any other, holding a commitment instead of the data
+        assert_eq!(reconstructed[3].share_version, appconsts::SHARE_VERSION_TWO);
+        assert_eq!(reconstructed[3].signer, Some([9; 20].into()));
+        assert_eq!(reconstructed[3].data.len(), 36);
     }
 
     #[test]
