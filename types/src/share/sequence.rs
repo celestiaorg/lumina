@@ -9,6 +9,8 @@ use crate::{Error, Result, Share};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareSequence<'a> {
     /// Indexes of the shares of the sequence among all the iterated shares.
+    ///
+    /// The shares of a sequence are contiguous, so `range.len() == shares.len()`.
     pub range: Range<usize>,
     /// Shares of the sequence. The first one is the start of the sequence.
     pub shares: Vec<&'a Share>,
@@ -24,9 +26,11 @@ impl ShareSequence<'_> {
 /// An iterator over the [`ShareSequence`]s found in shares.
 ///
 /// The length of each sequence is taken from its first share, as sequences have
-/// no end marker. Shares within reserved namespaces are ignored, but they are
-/// counted in [`ShareSequence::range`], so it is fine to iterate over all the
-/// shares of an [`ExtendedDataSquare`].
+/// no end marker. Shares within reserved namespaces between sequences are
+/// ignored, but they are counted in [`ShareSequence::range`]. A share within a
+/// reserved namespace inside a sequence makes it malformed, so iterate over the
+/// original data square, not the [`ExtendedDataSquare`] where parity shares
+/// interrupt sequences wrapping a row.
 ///
 /// A malformed sequence yields an error and the iteration continues from the
 /// next share that starts a sequence.
@@ -98,7 +102,8 @@ where
         let mut end = start + 1;
 
         for _ in 1..shares_needed {
-            let (idx, share) = self.peek().ok_or(Error::MissingShares)?;
+            // reserved shares are not skipped, so that the sequence stays contiguous
+            let &(idx, share) = self.shares.peek().ok_or(Error::MissingShares)?;
             if share.sequence_length().is_some() {
                 return Err(Error::UnexpectedSequenceStart);
             }
@@ -154,9 +159,9 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Blob;
     use crate::nmt::{NS_SIZE, Namespace};
     use crate::test_utils::random_bytes;
+    use crate::{Blob, ExtendedDataSquare};
 
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -244,6 +249,30 @@ mod tests {
 
         assert_eq!(sequences.len(), 1);
         assert_eq!(sequences[0].as_ref().unwrap().range, 2..4);
+    }
+
+    #[test]
+    fn reserved_share_inside_sequence_is_an_error() {
+        // 4x4 ODS with a 6 share blob wrapping its first row
+        let ods = [
+            blob(ns(1), 2, None).to_shares().unwrap(),
+            blob(ns(2), 6, None).to_shares().unwrap(),
+            vec![sequence_start(Namespace::TAIL_PADDING, 0); 8],
+        ]
+        .concat();
+        let eds =
+            ExtendedDataSquare::from_ods(ods.iter().map(|share| share.as_ref().to_vec()).collect())
+                .unwrap();
+
+        let sequences = sequences(eds.data_square());
+
+        assert_eq!(sequences.len(), 2);
+        assert_eq!(sequences[0].as_ref().unwrap().range, 0..2);
+        assert!(
+            matches!(sequences[1], Err(Error::BlobSharesMetadataMismatch(_))),
+            "parity shares of the first row must not be swallowed into the blob, got range {:?}",
+            sequences[1].as_ref().map(|seq| &seq.range)
+        );
     }
 
     #[test]
