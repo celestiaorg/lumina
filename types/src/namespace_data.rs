@@ -56,12 +56,15 @@ impl NamespaceData {
     /// Iterate over the sequences of shares in all the rows, i.e. over the blobs
     /// and the padding shares of the namespace.
     ///
-    /// The [`ShareSequence::range`] of each sequence indexes the shares of the
-    /// namespace across all the rows, not the data square.
+    /// [`ShareSequence::range`] is relative to the shares of the namespace, not to
+    /// the data square: index 0 is the first share of the namespace in its first
+    /// row, and the indexes continue across rows in order. It is not a position in
+    /// the [`ExtendedDataSquare`].
     ///
     /// This doesn't prove anything about the shares, see [`NamespaceData::verify`].
     ///
     /// [`ShareSequence::range`]: crate::ShareSequence::range
+    /// [`ExtendedDataSquare`]: crate::eds::ExtendedDataSquare
     pub fn sequences(&self) -> ShareSequences<impl Iterator<Item = &Share>> {
         ShareSequences::new(self.rows.iter().flat_map(|row| &row.shares))
     }
