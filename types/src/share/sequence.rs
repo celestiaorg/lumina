@@ -35,6 +35,15 @@ impl ShareSequence<'_> {
 /// A malformed sequence yields an error and the iteration continues from the
 /// next share that starts a sequence.
 ///
+/// Not every sequence is a blob holding the data of its author. Anyone can
+/// cause both of these to appear in any namespace:
+///
+/// - padding shares, see [`ShareSequence::is_padding`]. [`Blob::reconstruct`]
+///   rejects them.
+/// - blobs of share version 2, which hold a Fibre commitment instead of the
+///   data. [`Blob::reconstruct`] accepts them, so check [`Blob::share_version`]
+///   or [`Blob::fibre_commitment`].
+///
 /// # Example
 ///
 /// ```
@@ -56,6 +65,9 @@ impl ShareSequence<'_> {
 /// ```
 ///
 /// [`ExtendedDataSquare`]: crate::ExtendedDataSquare
+/// [`Blob::reconstruct`]: crate::Blob::reconstruct
+/// [`Blob::share_version`]: crate::Blob::share_version
+/// [`Blob::fibre_commitment`]: crate::Blob::fibre_commitment
 pub struct ShareSequences<I: Iterator> {
     shares: Peekable<Enumerate<I>>,
 }
