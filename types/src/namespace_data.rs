@@ -56,7 +56,12 @@ impl NamespaceData {
     /// Iterate over the sequences of shares in all the rows, i.e. over the blobs
     /// and the padding shares of the namespace.
     ///
+    /// The [`ShareSequence::range`] of each sequence indexes the shares of the
+    /// namespace across all the rows, not the data square.
+    ///
     /// This doesn't prove anything about the shares, see [`NamespaceData::verify`].
+    ///
+    /// [`ShareSequence::range`]: crate::ShareSequence::range
     pub fn sequences(&self) -> ShareSequences<impl Iterator<Item = &Share>> {
         ShareSequences::new(self.rows.iter().flat_map(|row| &row.shares))
     }
@@ -94,7 +99,8 @@ impl NamespaceData {
     ///     if sequence.is_padding() {
     ///         continue;
     ///     }
-    ///     let blob = Blob::reconstruct(sequence.shares).unwrap();
+    ///     // a well formed sequence can still fail, e.g. a share version 2 blob of the wrong length
+    ///     let Ok(blob) = Blob::reconstruct(sequence.shares) else { continue };
     ///     println!("blob of {} bytes signed by {:?}", blob.data.len(), blob.signer);
     /// }
     /// ```
