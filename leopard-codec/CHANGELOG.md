@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/celestiaorg/leopard-codec/compare/leopard-codec-v0.3.0...leopard-codec-v0.4.0) - 2026-12-10
+
+### Fixed
+
+- fix fuzz job ([#42](https://github.com/celestiaorg/leopard-codec/pull/42))
+- [**breaking**] allow more parity than data shards, add forced 16-bit API and tests ([#22](https://github.com/celestiaorg/leopard-codec/pull/22))
+
+### Other
+
+- run fuzz clippy without --locked ([#47](https://github.com/celestiaorg/leopard-codec/pull/47))
+- fused 4-way butterflies for avx2 and gfni ([#45](https://github.com/celestiaorg/leopard-codec/pull/45))
+- encode and reconstruct large shards in chunks of columns ([#44](https://github.com/celestiaorg/leopard-codec/pull/44))
+- 8-bit field multipliers from a static table ([#41](https://github.com/celestiaorg/leopard-codec/pull/41))
+- neon 8-bit field kernels for aarch64 ([#37](https://github.com/celestiaorg/leopard-codec/pull/37))
+- reuse thread-local work buffers up to 1 MiB ([#36](https://github.com/celestiaorg/leopard-codec/pull/36))
+- avx2 and gfni kernels for x86_64 ([#35](https://github.com/celestiaorg/leopard-codec/pull/35))
+- fused 8-bit field butterflies, smaller encode work buffer ([#34](https://github.com/celestiaorg/leopard-codec/pull/34))
+- skip decoder work that can't change the result ([#33](https://github.com/celestiaorg/leopard-codec/pull/33))
+- faster scalar multiplication kernels for the 8-bit field ([#32](https://github.com/celestiaorg/leopard-codec/pull/32))
+- compute the 16-bit field with reed-solomon-simd ([#39](https://github.com/celestiaorg/leopard-codec/pull/39))
+- add single-metric campaign benchmark and lumina share shapes test ([#30](https://github.com/celestiaorg/leopard-codec/pull/30))
+- add benchmarks against reed-solomon-simd and Go klauspost ([#29](https://github.com/celestiaorg/leopard-codec/pull/29))
+- use a static license badge in README ([#43](https://github.com/celestiaorg/leopard-codec/pull/43))
+- add coverage job uploading to codecov and README badges ([#28](https://github.com/celestiaorg/leopard-codec/pull/28))
+- differential testing of encode and reconstruct against Go ([#21](https://github.com/celestiaorg/leopard-codec/pull/21))
+
 ## [0.3.0](https://github.com/celestiaorg/leopard-codec/compare/leopard-codec-v0.2.0...leopard-codec-v0.3.0) - 2026-12-03
 
 ### Added
