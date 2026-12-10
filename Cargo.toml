@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+  "blockstore",
   "cli",
   "client",
   "fibre",
@@ -21,7 +22,7 @@ version = "1.3.0"
 edition = "2024"
 
 [workspace.dependencies]
-blockstore = "0.8"
+blockstore = { version = "0.8", path = "blockstore" }
 leopard-codec = "0.3"
 lumina-node = { version = "=1.3.0", path = "node" }
 lumina-node-wasm = { version = "=1.3.0", path = "node-wasm" }
@@ -109,7 +110,6 @@ web-sys = "0.3.85"
 
 
 # Uncomment to apply local changes
-# blockstore = { path = "../blockstore" }
 # nmt-rs = { path = "../nmt-rs" }
 # libp2p = { path = "../../rust-libp2p/libp2p" }
 # libp2p-core = { path = "../../rust-libp2p/core" }

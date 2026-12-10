@@ -28,6 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         crate:
+          - blockstore
           - celestia-proto
           - celestia-types
           - celestia-rpc
@@ -100,6 +101,7 @@ jobs:
       matrix:
         # `devnet: true` for crates whose tests talk to the local celestia devnet
         crate:
+          - name: blockstore
           - name: celestia-proto
           - name: celestia-types
           - name: celestia-rpc
@@ -182,6 +184,9 @@ jobs:
       matrix:
         # `devnet: true` for crates whose tests talk to the local celestia devnet
         crate:
+          - name: blockstore
+            dir: blockstore
+            wasm-pack-test-flags: --all-features
           - name: celestia-proto
             dir: proto
           - name: celestia-types
@@ -463,6 +468,8 @@ jobs:
       fail-fast: false
       matrix:
         crate:
+          - name: blockstore
+            dir: blockstore
           - name: celestia-proto
             dir: proto
           - name: celestia-types
