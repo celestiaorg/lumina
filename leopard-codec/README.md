@@ -26,6 +26,10 @@ shards are needed (up to 65536), the same way as in the `klauspost/reedsolomon`
 with `WithLeopardGF(true)`.
 `Leopard<Gf8>` and `Leopard<Gf16>` always use the given one, `Leopard<Gf16>` being the same as `WithLeopardGF16(true)`.
 
+The 16-bit field is computed with [reed-solomon-simd](https://crates.io/crates/reed-solomon-simd),
+which picks SSSE3, AVX2 or NEON at runtime when the CPU has them. The 8-bit field is implemented
+here, without SIMD.
+
 - [x] Encoding parity shards using 8-bit leopard algorithm
 - [x] Reconstructing shards using 8-bit leopard algorithm
 - [x] Encoding parity shards using 16-bit leopard algorithm

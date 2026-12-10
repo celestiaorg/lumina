@@ -13,7 +13,6 @@ const SIZES: [usize; 2] = [512, 64 * 1024];
 
 // Arbitrary logarithms, not MODULUS (which the butterflies special-case as xor only).
 const LOG_M8: u8 = 0x5a;
-const LOG_M16: u16 = 0x5a5a;
 
 fn random(size: usize, seed: u64) -> Vec<u8> {
     let mut buf = vec![0; size];
@@ -34,12 +33,6 @@ fn kernels(c: &mut Criterion) {
         });
         group.bench_function(BenchmarkId::new("gf8_mul_add", size), |b| {
             b.iter(|| k::gf8_mul_add(black_box(&mut out), black_box(&input), LOG_M8))
-        });
-        group.bench_function(BenchmarkId::new("gf16_mul", size), |b| {
-            b.iter(|| k::gf16_mul(black_box(&mut out), black_box(&input), LOG_M16))
-        });
-        group.bench_function(BenchmarkId::new("gf16_mul_add", size), |b| {
-            b.iter(|| k::gf16_mul_add(black_box(&mut out), black_box(&input), LOG_M16))
         });
         group.bench_function(BenchmarkId::new("slice_xor", size), |b| {
             b.iter(|| k::slice_xor(black_box(&input), black_box(&mut out)))

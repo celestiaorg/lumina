@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 81be92e0ab82fe295261998d7da62d8b0363506c8fbef8114926f549b5f31010 # shrinks to input = _SameAsGoOnArbitraryInputArgs { total_shards: 4, data_shards: 1, shard_size: 64, odd_shard: Some((97, 0)), missing: [], gf16: true, seed: 0 }
+cc c5edcf9517d9cf25cd2af6aa55351ec89ba65864802e06d172f86fe1802953e6 # shrinks to input = _SameAsGoOnArbitraryInputArgs { total_shards: 257, data_shards: 1, shard_size: 64, odd_shard: Some((1, 0)), missing: [], gf16: false, seed: 0 }
