@@ -13,3 +13,9 @@ commit_preprocessors = [
   # setting preprocessors replaces release-plz's default PR link preprocessor, so keep it
   { pattern = '\(#([0-9]+)\)', replace = "([#${1}](https://github.com/celestiaorg/lumina/pull/${1}))" },
 ]
+
+# We don't own the nmt-rs crate on crates.io yet, so publishing it from here would fail.
+# Remove this once a Celestia owner is added to it.
+[[package]]
+name = "nmt-rs"
+release = false

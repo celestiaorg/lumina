@@ -9,6 +9,7 @@ members = [
   "node",
   "node-wasm",
   "node-uniffi",
+  "nmt-rs",
   "proto",
   "rpc",
   "types",
@@ -70,7 +71,7 @@ k256 = "0.13"
 libp2p = "0.57"
 libp2p-identity = "0.3.0"
 libp2p-websocket-websys = "0.6.0"
-nmt-rs = "0.2.6"
+nmt-rs = { version = "0.2.6", path = "nmt-rs" }
 pin-project = "1.1.5"
 prost = "0.13.3"
 prost-build = "0.13.3"
@@ -110,7 +111,6 @@ web-sys = "0.3.85"
 
 # Uncomment to apply local changes
 # blockstore = { path = "../blockstore" }
-# nmt-rs = { path = "../nmt-rs" }
 # libp2p = { path = "../../rust-libp2p/libp2p" }
 # libp2p-core = { path = "../../rust-libp2p/core" }
 # libp2p-swarm = { path = "../../rust-libp2p/swarm" }
