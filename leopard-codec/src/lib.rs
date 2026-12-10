@@ -31,22 +31,12 @@ mod lut;
 #[doc(hidden)]
 #[allow(missing_docs)]
 pub mod bench_internals {
-    use super::{Field, Gf16, Gf8};
-
     pub fn gf8_mul(out: &mut [u8], input: &[u8], log_m: u8) {
-        Gf8::mul(out, input, log_m)
+        super::mul(out, input, log_m)
     }
 
     pub fn gf8_mul_add(x: &mut [u8], y: &[u8], log_m: u8) {
-        Gf8::mul_add(x, y, log_m)
-    }
-
-    pub fn gf16_mul(out: &mut [u8], input: &[u8], log_m: u16) {
-        Gf16::mul(out, input, log_m)
-    }
-
-    pub fn gf16_mul_add(x: &mut [u8], y: &[u8], log_m: u16) {
-        Gf16::mul_add(x, y, log_m)
+        super::mul_add(x, y, log_m)
     }
 
     pub fn slice_xor(input: &[u8], output: &mut [u8]) {
@@ -184,7 +174,7 @@ impl<F: Field> Leopard<F> {
             return Err(LeopardError::InvalidShardSize(shard_size));
         }
 
-        encode_inner::<F>(&mut shards, self.data_shards, shard_size);
+        F::encode(&mut shards, self.data_shards, shard_size);
 
         Ok(())
     }
@@ -224,7 +214,7 @@ impl<F: Field> Leopard<F> {
             return Err(LeopardError::InvalidShardSize(shard_size));
         }
 
-        reconstruct_inner::<F>(&mut shards, data_shards, shard_size);
+        F::reconstruct(&mut shards, data_shards, shard_size);
 
         Ok(())
     }
@@ -241,7 +231,7 @@ impl<F: Field> Leopard<F> {
     }
 }
 
-fn encode_inner<F: Field>(shards: &mut [&mut [u8]], data_shards: usize, shard_size: usize) {
+fn encode_inner(shards: &mut [&mut [u8]], data_shards: usize, shard_size: usize) {
     let parity_shards = shards.len() - data_shards;
 
     let m = ceil_pow2(parity_shards);
@@ -252,14 +242,14 @@ fn encode_inner<F: Field>(shards: &mut [&mut [u8]], data_shards: usize, shard_si
     let mut work_mem = vec![0; 2 * m * shard_size];
     let mut work: Vec<_> = work_mem.chunks_exact_mut(shard_size).collect();
 
-    let skew_lut = &F::fft_skew()[m - 1..];
+    let skew_lut = &lut::FFT_SKEW[m - 1..];
 
     // copy the input to the work table
     for (shard, work) in shards[data_shards..].iter().zip(work.iter_mut()) {
         work.copy_from_slice(shard);
     }
 
-    ifft_dit_encoder::<F>(
+    ifft_dit_encoder(
         &shards[..data_shards],
         mtrunc,
         &mut work,
@@ -278,13 +268,13 @@ fn encode_inner<F: Field>(shards: &mut [&mut [u8]], data_shards: usize, shard_si
         // for sets of m data pieces
         while n <= data_shards - m {
             // work <- work xor IFFT(data + i, m, m + i)
-            ifft_dit_encoder::<F>(&shards[n..], m, work, Some(xor_out), m, &skew_lut[n..]);
+            ifft_dit_encoder(&shards[n..], m, work, Some(xor_out), m, &skew_lut[n..]);
             n += m;
         }
 
         // Handle final partial set of m pieces:
         if last_count != 0 {
-            ifft_dit_encoder::<F>(
+            ifft_dit_encoder(
                 &shards[n..],
                 last_count,
                 work,
@@ -296,7 +286,7 @@ fn encode_inner<F: Field>(shards: &mut [&mut [u8]], data_shards: usize, shard_si
     }
 
     // work <- FFT(work, m, 0)
-    fft_dit::<F>(&mut work, parity_shards, m, F::fft_skew());
+    fft_dit(&mut work, parity_shards, m, &lut::FFT_SKEW[..]);
 
     for (shard, work) in shards[data_shards..].iter_mut().zip(work.iter()) {
         shard.copy_from_slice(work);
@@ -357,7 +347,7 @@ pub fn reconstruct(shards: &mut [impl AsMut<Vec<u8>>], data_shards: usize) -> Re
     }
 }
 
-fn reconstruct_inner<F: Field>(shards: &mut [&mut Vec<u8>], data_shards: usize, shard_size: usize) {
+fn reconstruct_inner(shards: &mut [&mut Vec<u8>], data_shards: usize, shard_size: usize) {
     let parity_shards = shards.len() - data_shards;
 
     // TODO: errorbitfields for avoiding unnecessary fft steps
@@ -376,8 +366,8 @@ fn reconstruct_inner<F: Field>(shards: &mut [&mut Vec<u8>], data_shards: usize, 
         shard.resize(shard_size, 0);
     }
 
-    let one = F::Elem::from(1);
-    let mut err_locs = vec![F::Elem::default(); F::ORDER];
+    let one = 1;
+    let mut err_locs = vec![0u8; ORDER];
 
     for (&is_empty, err_loc) in empty_shards_mask
         .iter()
@@ -406,20 +396,20 @@ fn reconstruct_inner<F: Field>(shards: &mut [&mut Vec<u8>], data_shards: usize, 
     // TODO: No inversion...
 
     // Evaluate error locator polynomial8
-    fwht::<F>(&mut err_locs, m + data_shards);
+    fwht(&mut err_locs, m + data_shards);
 
-    for (err, &log_walsh) in err_locs.iter_mut().zip(F::log_walsh()) {
-        *err = F::mul_mod(*err, log_walsh);
+    for (err, &log_walsh) in err_locs.iter_mut().zip(lut::LOG_WALSH.iter()) {
+        *err = mul_mod(*err, log_walsh);
     }
 
-    fwht::<F>(&mut err_locs, F::ORDER);
+    fwht(&mut err_locs, ORDER);
 
     let mut work_mem = vec![0u8; shard_size * n];
     let mut work: Vec<_> = work_mem.chunks_exact_mut(shard_size).collect();
 
     for i in 0..parity_shards {
         if !empty_shards_mask[i + data_shards] {
-            F::mul(work[i], shards[i + data_shards], err_locs[i]);
+            mul(work[i], shards[i + data_shards], err_locs[i]);
         } else {
             work[i].fill(0);
         }
@@ -431,7 +421,7 @@ fn reconstruct_inner<F: Field>(shards: &mut [&mut Vec<u8>], data_shards: usize, 
     // work <- original data
     for i in 0..data_shards {
         if !empty_shards_mask[i] {
-            F::mul(work[m + i], shards[i], err_locs[m + i])
+            mul(work[m + i], shards[i], err_locs[m + i])
         } else {
             work[m + i].fill(0);
         }
@@ -441,7 +431,7 @@ fn reconstruct_inner<F: Field>(shards: &mut [&mut Vec<u8>], data_shards: usize, 
     }
 
     // work <- IFFT(work, n, 0)
-    ifft_dit_decoder::<F>(m + data_shards, &mut work, n, F::fft_skew());
+    ifft_dit_decoder(m + data_shards, &mut work, n, &lut::FFT_SKEW[..]);
 
     // work <- FormalDerivative(work, n)
     for i in 1..n {
@@ -454,7 +444,7 @@ fn reconstruct_inner<F: Field>(shards: &mut [&mut Vec<u8>], data_shards: usize, 
     }
 
     // work <- FFT(work, n, 0) truncated to m + dataShards
-    fft_dit::<F>(&mut work, m + data_shards, n, F::fft_skew());
+    fft_dit(&mut work, m + data_shards, n, &lut::FFT_SKEW[..]);
 
     // Reveal erasures
     //
@@ -469,14 +459,14 @@ fn reconstruct_inner<F: Field>(shards: &mut [&mut Vec<u8>], data_shards: usize, 
 
         if i >= data_shards {
             // parity shard
-            F::mul(
+            mul(
                 shard,
                 work[i - data_shards],
-                F::sub_mod(F::MODULUS, err_locs[i - data_shards]),
+                sub_mod(MODULUS, err_locs[i - data_shards]),
             );
         } else {
             // data shard
-            F::mul(shard, work[i + m], F::sub_mod(F::MODULUS, err_locs[i + m]));
+            mul(shard, work[i + m], sub_mod(MODULUS, err_locs[i + m]));
         }
     }
 }
@@ -560,32 +550,20 @@ fn mul_log(a: u8, log_b: u8) -> u8 {
 
 // `pub` in a private module: a bound of the public API that users can't implement.
 mod field {
-    /// The parts of the leopard algorithm which depend on the finite field.
+    /// A finite field of the leopard algorithm, with the codec over it.
     pub trait Field {
-        /// Field element, logarithms of the elements are of the same type.
-        type Elem: Copy + PartialEq + Default + From<u8> + 'static;
-
         /// Number of elements in the field.
         const ORDER: usize;
-        /// Modulus for the operations on logarithms.
-        const MODULUS: Self::Elem;
 
-        /// `ORDER - 1` elements.
-        fn fft_skew() -> &'static [Self::Elem];
-        /// `ORDER` elements.
-        fn log_walsh() -> &'static [Self::Elem];
+        /// Computes the parity shards, which follow the `data_shards` data shards.
+        ///
+        /// The amounts of shards are supported by the field, and all the shards
+        /// are `shard_size` long, a non-zero multiple of 64.
+        fn encode(shards: &mut [&mut [u8]], data_shards: usize, shard_size: usize);
 
-        /// z = x + y (mod MODULUS), can return MODULUS
-        fn add_mod(a: Self::Elem, b: Self::Elem) -> Self::Elem;
-        /// z = x - y (mod MODULUS), can return MODULUS
-        fn sub_mod(a: Self::Elem, b: Self::Elem) -> Self::Elem;
-        /// z = x * y (mod MODULUS)
-        fn mul_mod(a: Self::Elem, b: Self::Elem) -> Self::Elem;
-
-        /// x[] ^= y[] * exp(log_m)
-        fn mul_add(x: &mut [u8], y: &[u8], log_m: Self::Elem);
-        /// out[] = input[] * exp(log_m)
-        fn mul(out: &mut [u8], input: &[u8], log_m: Self::Elem);
+        /// Restores the empty shards from enough present ones, which are
+        /// `shard_size` long, a non-zero multiple of 64.
+        fn reconstruct(shards: &mut [&mut Vec<u8>], data_shards: usize, shard_size: usize);
     }
 }
 
@@ -594,55 +572,52 @@ mod field {
 pub struct Gf8;
 
 impl Field for Gf8 {
-    type Elem = u8;
-
     const ORDER: usize = ORDER;
-    const MODULUS: u8 = MODULUS;
 
-    fn fft_skew() -> &'static [u8] {
-        &lut::FFT_SKEW[..]
+    fn encode(shards: &mut [&mut [u8]], data_shards: usize, shard_size: usize) {
+        encode_inner(shards, data_shards, shard_size);
     }
 
-    fn log_walsh() -> &'static [u8] {
-        &lut::LOG_WALSH[..]
-    }
-
-    fn add_mod(a: u8, b: u8) -> u8 {
-        add_mod(a, b)
-    }
-
-    fn sub_mod(a: u8, b: u8) -> u8 {
-        sub_mod(a, b)
-    }
-
-    fn mul_mod(a: u8, b: u8) -> u8 {
-        (a as usize * b as usize % MODULUS as usize) as u8
-    }
-
-    fn mul_add(x: &mut [u8], y: &[u8], log_m: u8) {
-        x.iter_mut().zip(y.iter()).for_each(|(x, y)| {
-            *x ^= lut::mul(*y, log_m);
-        })
-    }
-
-    fn mul(out: &mut [u8], input: &[u8], log_m: u8) {
-        let mul_lut = lut::MUL[log_m as usize];
-        for (out, &input) in out.iter_mut().zip(input.iter()) {
-            *out = mul_lut[input as usize];
-        }
+    fn reconstruct(shards: &mut [&mut Vec<u8>], data_shards: usize, shard_size: usize) {
+        reconstruct_inner(shards, data_shards, shard_size);
     }
 }
 
-// Decimation in time (DIT) Fast Walsh-Hadamard Transform of `F::ORDER` elements
+// z = x * y (mod Modulus)
+#[inline]
+fn mul_mod(a: u8, b: u8) -> u8 {
+    (a as usize * b as usize % MODULUS as usize) as u8
+}
+
+// x[] ^= y[] * exp(log_m)
+//
+// Not inlined: inlined into the FFT functions, which are no longer generic, it made the
+// 8-bit field about 20% slower.
+#[inline(never)]
+fn mul_add(x: &mut [u8], y: &[u8], log_m: u8) {
+    x.iter_mut().zip(y.iter()).for_each(|(x, y)| {
+        *x ^= lut::mul(*y, log_m);
+    })
+}
+
+// out[] = input[] * exp(log_m)
+fn mul(out: &mut [u8], input: &[u8], log_m: u8) {
+    let mul_lut = lut::MUL[log_m as usize];
+    for (out, &input) in out.iter_mut().zip(input.iter()) {
+        *out = mul_lut[input as usize];
+    }
+}
+
+// Decimation in time (DIT) Fast Walsh-Hadamard Transform of `ORDER` elements
 // Unrolls pairs of layers to perform cross-layer operations in registers
 // mtrunc: Number of elements that are non-zero at the front of data
-fn fwht<F: Field>(data: &mut [F::Elem], mtrunc: usize) {
+fn fwht(data: &mut [u8], mtrunc: usize) {
     // Decimation in time: Unroll 2 layers at a time
     // The order of both fields is a power of 4, so there is never a single layer left
     let mut dist: usize = 1;
     let mut dist4: usize = 4;
 
-    while dist4 <= F::ORDER {
+    while dist4 <= ORDER {
         for offset in (0..mtrunc).step_by(dist4) {
             for offset in offset..offset + dist {
                 // TODO: maybe in rust not faster
@@ -655,10 +630,10 @@ fn fwht<F: Field>(data: &mut [F::Elem], mtrunc: usize) {
                 let t2 = data[offset + dist * 2];
                 let t3 = data[offset + dist * 3];
 
-                let (t0, t1) = fwht2alt::<F>(t0, t1);
-                let (t2, t3) = fwht2alt::<F>(t2, t3);
-                let (t0, t2) = fwht2alt::<F>(t0, t2);
-                let (t1, t3) = fwht2alt::<F>(t1, t3);
+                let (t0, t1) = fwht2alt(t0, t1);
+                let (t2, t3) = fwht2alt(t2, t3);
+                let (t0, t2) = fwht2alt(t0, t2);
+                let (t1, t3) = fwht2alt(t1, t3);
 
                 data[offset] = t0;
                 data[offset + dist] = t1;
@@ -673,8 +648,8 @@ fn fwht<F: Field>(data: &mut [F::Elem], mtrunc: usize) {
 
 // {a, b} = {a + b, a - b} (Mod Q)
 #[inline]
-fn fwht2alt<F: Field>(a: F::Elem, b: F::Elem) -> (F::Elem, F::Elem) {
-    (F::add_mod(a, b), F::sub_mod(a, b))
+fn fwht2alt(a: u8, b: u8) -> (u8, u8) {
+    (add_mod(a, b), sub_mod(a, b))
 }
 
 #[inline]
@@ -684,13 +659,13 @@ const fn ceil_pow2(x: usize) -> usize {
 }
 
 // Unrolled IFFT for encoder
-fn ifft_dit_encoder<F: Field>(
+fn ifft_dit_encoder(
     data: &[impl AsRef<[u8]>],
     mtrunc: usize,
     work: &mut [&mut [u8]],
     xor_output: Option<&mut [&mut [u8]]>,
     m: usize,
-    skew_lut: &[F::Elem],
+    skew_lut: &[u8],
 ) {
     // NOTE: may not be valid in rust
     // I tried rolling the memcpy/memset into the first layer of the FFT and
@@ -717,7 +692,7 @@ fn ifft_dit_encoder<F: Field>(
             // For each set of dist elements:
             // NOTE: this is compatible with klauspost/reedsolomon but diverages from catid/leopard
             for i in r..iend {
-                ifft_dit4::<F>(&mut work[i..], dist, log_m01, log_m23, log_m02);
+                ifft_dit4(&mut work[i..], dist, log_m01, log_m23, log_m02);
             }
         }
 
@@ -739,7 +714,7 @@ fn ifft_dit_encoder<F: Field>(
 
         let (x, y) = work.split_at_mut(dist);
         for i in 0..dist {
-            ifft_dit2::<F>(x[i], y[i], log_m);
+            ifft_dit2(x[i], y[i], log_m);
         }
     }
     // orig:
@@ -756,12 +731,7 @@ fn ifft_dit_encoder<F: Field>(
 }
 
 // Basic no-frills version for decoder
-fn ifft_dit_decoder<F: Field>(
-    mtrunc: usize,
-    work: &mut [&mut [u8]],
-    m: usize,
-    skew_lut: &[F::Elem],
-) {
+fn ifft_dit_decoder(mtrunc: usize, work: &mut [&mut [u8]], m: usize, skew_lut: &[u8]) {
     // Decimation in time: Unroll 2 layers at a time
     let mut dist = 1;
     let mut dist4 = 4;
@@ -776,7 +746,7 @@ fn ifft_dit_decoder<F: Field>(
 
             // For each set of dist elements:
             for i in r..iend {
-                ifft_dit4::<F>(&mut work[i..], dist, log_m01, log_m23, log_m02);
+                ifft_dit4(&mut work[i..], dist, log_m01, log_m23, log_m02);
             }
         }
 
@@ -790,20 +760,14 @@ fn ifft_dit_decoder<F: Field>(
         debug_assert_eq!(2 * dist, m);
 
         // dist is a power of two, so the skew is the MODULUS
-        debug_assert!(skew_lut[dist - 1] == F::MODULUS);
+        debug_assert!(skew_lut[dist - 1] == MODULUS);
 
         let (input, output) = work.split_at_mut(dist);
         slices_xor(&mut output[..dist], input.iter_mut().map(|elem| &**elem));
     }
 }
 
-fn ifft_dit4<F: Field>(
-    work: &mut [&mut [u8]],
-    dist: usize,
-    log_m01: F::Elem,
-    log_m23: F::Elem,
-    log_m02: F::Elem,
-) {
+fn ifft_dit4(work: &mut [&mut [u8]], dist: usize, log_m01: u8, log_m23: u8, log_m02: u8) {
     // TODO: support AVX2 if enabled
     // No simd version
 
@@ -812,32 +776,32 @@ fn ifft_dit4<F: Field>(
     let (dist2, dist3) = dist2.split_at_mut(dist);
 
     // First layer:
-    if log_m01 == F::MODULUS {
+    if log_m01 == MODULUS {
         slice_xor(&*dist0[0], dist1[0]);
     } else {
-        ifft_dit2::<F>(dist0[0], dist1[0], log_m01);
+        ifft_dit2(dist0[0], dist1[0], log_m01);
     }
 
     // never the MODULUS, as its index is not a power of two minus one
-    ifft_dit2::<F>(dist2[0], dist3[0], log_m23);
+    ifft_dit2(dist2[0], dist3[0], log_m23);
 
     // Second layer:
-    if log_m02 == F::MODULUS {
+    if log_m02 == MODULUS {
         slice_xor(&*dist0[0], dist2[0]);
         slice_xor(&*dist1[0], dist3[0]);
     } else {
-        ifft_dit2::<F>(dist0[0], dist2[0], log_m02);
-        ifft_dit2::<F>(dist1[0], dist3[0], log_m02);
+        ifft_dit2(dist0[0], dist2[0], log_m02);
+        ifft_dit2(dist1[0], dist3[0], log_m02);
     }
 }
 
-fn ifft_dit2<F: Field>(x: &mut [u8], y: &mut [u8], log_m: F::Elem) {
+fn ifft_dit2(x: &mut [u8], y: &mut [u8], log_m: u8) {
     slice_xor(&*x, y);
-    F::mul_add(x, y, log_m);
+    mul_add(x, y, log_m);
 }
 
 // In-place FFT for encoder and decoder
-fn fft_dit<F: Field>(work: &mut [&mut [u8]], mtrunc: usize, m: usize, skew_lut: &[F::Elem]) {
+fn fft_dit(work: &mut [&mut [u8]], mtrunc: usize, m: usize, skew_lut: &[u8]) {
     // Decimation in time: Unroll 2 layers at a time
     let mut dist4 = m;
     let mut dist = m >> 2;
@@ -852,7 +816,7 @@ fn fft_dit<F: Field>(work: &mut [&mut [u8]], mtrunc: usize, m: usize, skew_lut: 
 
             // For each set of dist elements:
             for i in r..iend {
-                fft_dit4::<F>(&mut work[i..], dist, log_m01, log_m23, log_m02);
+                fft_dit4(&mut work[i..], dist, log_m01, log_m23, log_m02);
             }
         }
 
@@ -866,23 +830,17 @@ fn fft_dit<F: Field>(work: &mut [&mut [u8]], mtrunc: usize, m: usize, skew_lut: 
             let log_m = skew_lut[r];
             let (x, y) = work.split_at_mut(r + 1);
 
-            if log_m == F::MODULUS {
+            if log_m == MODULUS {
                 slice_xor(&*x[r], y[0]);
             } else {
-                fft_dit2::<F>(x[r], y[0], log_m);
+                fft_dit2(x[r], y[0], log_m);
             }
         }
     }
 }
 
 // 4-way butterfly
-fn fft_dit4<F: Field>(
-    work: &mut [&mut [u8]],
-    dist: usize,
-    log_m01: F::Elem,
-    log_m23: F::Elem,
-    log_m02: F::Elem,
-) {
+fn fft_dit4(work: &mut [&mut [u8]], dist: usize, log_m01: u8, log_m23: u8, log_m02: u8) {
     // TODO: support AVX2 if enabled
     // No simd version
 
@@ -892,28 +850,28 @@ fn fft_dit4<F: Field>(
     let (dist2, dist3) = dist2.split_at_mut(dist);
 
     // First layer:
-    if log_m02 == F::MODULUS {
+    if log_m02 == MODULUS {
         slice_xor(&*dist0[0], dist2[0]);
         slice_xor(&*dist1[0], dist3[0]);
     } else {
-        fft_dit2::<F>(dist0[0], dist2[0], log_m02);
-        fft_dit2::<F>(dist1[0], dist3[0], log_m02);
+        fft_dit2(dist0[0], dist2[0], log_m02);
+        fft_dit2(dist1[0], dist3[0], log_m02);
     }
 
     // Second layer:
-    if log_m01 == F::MODULUS {
+    if log_m01 == MODULUS {
         slice_xor(&*dist0[0], dist1[0]);
     } else {
-        fft_dit2::<F>(dist0[0], dist1[0], log_m01);
+        fft_dit2(dist0[0], dist1[0], log_m01);
     }
 
     // never the MODULUS, as its index is not a power of two minus one
-    fft_dit2::<F>(dist2[0], dist3[0], log_m23);
+    fft_dit2(dist2[0], dist3[0], log_m23);
 }
 
 // 2-way butterfly forward
-fn fft_dit2<F: Field>(x: &mut [u8], y: &mut [u8], log_m: F::Elem) {
-    F::mul_add(x, y, log_m);
+fn fft_dit2(x: &mut [u8], y: &mut [u8], log_m: u8) {
+    mul_add(x, y, log_m);
     slice_xor(&*x, y);
 }
 
@@ -1346,90 +1304,93 @@ mod tests {
         assert!(shards[0] != encoded[0]);
     }
 
+    /// Missing shards, parity included, are restored from all the present ones as
+    /// Go does, so shards which are not a valid encoding are reconstructed the same.
+    #[test]
+    fn reconstruct_of_invalid_encoding_matches_go() {
+        let mut rng = StdRng::seed_from_u64(0);
+
+        for (data_shards, parity_shards, gf16) in [
+            (4, 4, false),
+            (100, 28, false),
+            (300, 7, false),
+            (4, 4, true),
+            (4, 12, true),
+            (200, 56, true),
+        ] {
+            let total_shards = data_shards + parity_shards;
+            // not encoded
+            let mut shards = random_shards(&mut rng, total_shards, 128);
+            for missing in [0, data_shards, total_shards - 1] {
+                shards[missing] = vec![];
+            }
+            let mut go_shards = shards.clone();
+
+            reconstruct_as(&mut shards, data_shards, gf16).unwrap();
+            if gf16 {
+                go_leopard::reconstruct_gf16(&mut go_shards, data_shards).unwrap();
+            } else {
+                go_leopard::reconstruct(&mut go_shards, data_shards).unwrap();
+            }
+            assert!(shards == go_shards, "{data_shards} {parity_shards} {gf16}");
+        }
+    }
+
     /// The MODULUS as a skew means multiplying by zero and needs to be handled
     /// separately, the fft only does it where this test says it can happen.
     #[test]
     fn fft_skew_is_modulus_only_before_powers_of_two() {
-        fn check<F: Field>() {
-            for (i, &skew) in F::fft_skew().iter().enumerate() {
-                assert!(
-                    (skew == F::MODULUS) == (i + 1).is_power_of_two(),
-                    "skew {i}"
-                );
-            }
+        for (i, &skew) in lut::FFT_SKEW.iter().enumerate() {
+            assert!((skew == MODULUS) == (i + 1).is_power_of_two(), "skew {i}");
         }
-        check::<Gf8>();
-        check::<Gf16>();
     }
 
     #[test]
     fn add_mod_and_sub_mod() {
         // results are reduced only partially, so the MODULUS can be returned for zero
-        fn check<F: Field>(a_values: impl Iterator<Item = usize>)
-        where
-            F::Elem: TryFrom<usize> + Into<usize>,
-        {
-            let modulus: usize = F::MODULUS.into();
-            let elem = |x: usize| F::Elem::try_from(x).ok().unwrap();
-
-            for a in a_values {
-                for b in 0..F::ORDER {
-                    let sum: usize = F::add_mod(elem(a), elem(b)).into();
-                    let dif: usize = F::sub_mod(elem(a), elem(b)).into();
-                    assert_eq!(sum % modulus, (a + b) % modulus, "{a} + {b}");
-                    assert_eq!(dif % modulus, (a + modulus - b) % modulus, "{a} - {b}");
-                }
+        let modulus = MODULUS as usize;
+        for a in 0..ORDER {
+            for b in 0..ORDER {
+                let sum = add_mod(a as u8, b as u8) as usize;
+                let dif = sub_mod(a as u8, b as u8) as usize;
+                assert_eq!(sum % modulus, (a + b) % modulus, "{a} + {b}");
+                assert_eq!(dif % modulus, (a + modulus - b) % modulus, "{a} - {b}");
             }
         }
-
-        check::<Gf8>(0..ORDER);
-        check::<Gf16>([0, 1, 2, 255, 256, 32767, 32768, 65533, 65534, 65535].into_iter());
     }
 
     #[test]
     fn fwht_matches_naive_implementation() {
-        fn check<F: Field>()
-        where
-            F::Elem: TryFrom<usize> + Into<usize>,
-        {
-            let mut rng = StdRng::seed_from_u64(0);
-            let modulus: usize = F::MODULUS.into();
-            let order = F::ORDER;
-            let truncations = [0, 1, 2, 3, 4, 5, 64, 127, 128, 129];
-            let truncations = truncations.into_iter().chain(order - 4..=order);
+        let mut rng = StdRng::seed_from_u64(0);
+        let modulus = MODULUS as usize;
+        let truncations = [0, 1, 2, 3, 4, 5, 64, 127, 128, 129];
+        let truncations = truncations.into_iter().chain(ORDER - 4..=ORDER);
 
-            for mtrunc in truncations {
-                // only the first mtrunc elements are non-zero
-                let mut expected = vec![0; order];
-                for x in &mut expected[..mtrunc] {
-                    *x = rng.random_range(0..order);
-                }
-                let mut data: Vec<_> = expected
-                    .iter()
-                    .map(|&x| F::Elem::try_from(x).ok().unwrap())
-                    .collect();
-
-                let mut dist = 1;
-                while dist < order {
-                    for start in (0..order).step_by(2 * dist) {
-                        for i in start..start + dist {
-                            let (a, b) = (expected[i], expected[i + dist]);
-                            expected[i] = (a + b) % modulus;
-                            expected[i + dist] = (a + modulus - b % modulus) % modulus;
-                        }
-                    }
-                    dist *= 2;
-                }
-
-                fwht::<F>(&mut data, mtrunc);
-
-                let data: Vec<usize> = data.into_iter().map(|x| x.into() % modulus).collect();
-                assert!(data == expected, "fwht truncated to {mtrunc}");
+        for mtrunc in truncations {
+            // only the first mtrunc elements are non-zero
+            let mut expected = vec![0; ORDER];
+            for x in &mut expected[..mtrunc] {
+                *x = rng.random_range(0..ORDER);
             }
-        }
+            let mut data: Vec<u8> = expected.iter().map(|&x| x as u8).collect();
 
-        check::<Gf8>();
-        check::<Gf16>();
+            let mut dist = 1;
+            while dist < ORDER {
+                for start in (0..ORDER).step_by(2 * dist) {
+                    for i in start..start + dist {
+                        let (a, b) = (expected[i], expected[i + dist]);
+                        expected[i] = (a + b) % modulus;
+                        expected[i + dist] = (a + modulus - b % modulus) % modulus;
+                    }
+                }
+                dist *= 2;
+            }
+
+            fwht(&mut data, mtrunc);
+
+            let data: Vec<usize> = data.into_iter().map(|x| x as usize % modulus).collect();
+            assert!(data == expected, "fwht truncated to {mtrunc}");
+        }
     }
 
     /// Hashes of the encoded shards for fixed inputs, to notice a change
@@ -1657,7 +1618,7 @@ mod tests {
                         .iter_mut()
                         .map(|shard| shard.as_mut_slice())
                         .collect();
-                    encode_inner::<Gf8>(&mut shards_ref, data_shards, 64);
+                    encode_inner(&mut shards_ref, data_shards, 64);
                 });
 
                 assert_eq!(result.is_err(), overflow, "{data_shards} {parity_shards}");
@@ -1698,7 +1659,7 @@ mod tests {
                         .iter_mut()
                         .map(|shard| shard.as_mut_slice())
                         .collect();
-                    encode_inner::<Gf16>(&mut shards_ref, data_shards, 64);
+                    Gf16::encode(&mut shards_ref, data_shards, 64);
                 });
                 assert_eq!(result.is_err(), overflow, "{data_shards} {parity_shards}");
             }
