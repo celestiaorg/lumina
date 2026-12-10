@@ -5,8 +5,8 @@ edition = "2021"
 license = "Apache-2.0"
 description = "An IPLD blockstore capable of holding arbitrary data indexed by CID"
 authors = ["Eiger <hello@eiger.co>"]
-homepage = "https://www.eiger.co"
-repository = "https://github.com/eigerco/blockstore"
+homepage = "https://www.celestia.org"
+repository = "https://github.com/celestiaorg/blockstore"
 readme = "README.md"
 rust-version = "1.85"
 # crates.io is limited to 5 keywords and 5 categories
