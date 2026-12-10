@@ -654,8 +654,9 @@ type Mul = [u8; BITS];
 /// `log_m` may be `MODULUS`, from the partial reductions of `add_mod` and `sub_mod`, and
 /// then gives the same as 0: multiplying by one. (The ffts treat a skew of `MODULUS` as
 /// zero, see `butterfly`.)
+#[inline]
 fn prepare(log_m: u8) -> Mul {
-    std::array::from_fn(|bit| mul_log(1 << bit, log_m))
+    lut::MULS[log_m as usize]
 }
 
 /// Multiplies the elements of 64 bytes of a shard by m. Without lookups, so that it
@@ -1667,6 +1668,15 @@ mod tests {
     #[test]
     fn prepare_modulus_is_prepare_zero() {
         assert_eq!(prepare(0), prepare(MODULUS));
+    }
+
+    /// The table of multipliers from the build script, against the products computed here.
+    #[test]
+    fn prepare_matches_mul_log() {
+        for log_m in 0..=u8::MAX {
+            let m: Mul = std::array::from_fn(|bit| mul_log(1 << bit, log_m));
+            assert_eq!(prepare(log_m), m, "log_m={log_m}");
+        }
     }
 
     /// Hashes of the encoded shards for fixed inputs, to notice a change
