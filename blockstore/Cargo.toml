@@ -15,10 +15,10 @@ keywords = ["bitswap", "blockstore", "ipld", "cid"]
 categories = ["asynchronous", "data-structures"]
 
 [dependencies]
-cid = "0.11"
+cid = "0.11.3"
 dashmap = "6"
-lru = { version = "0.16", optional = true }
-multihash = "0.19"
+lru = { version = "0.16", default-features = false, optional = true }
+multihash = "0.19.5"
 thiserror = "2"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -27,7 +27,7 @@ redb = { version = "2", optional = true }
 # Those can be restored by migrating between versions:
 # https://docs.rs/sled/latest/sled/struct.Db.html#examples-1
 sled = { version = "0.34", optional = true }
-tokio = { version = "1", features = ["macros", "rt", "sync"], optional = true }
+tokio = { version = "1", features = ["rt", "sync"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = { version = "0.3.69", optional = true }
