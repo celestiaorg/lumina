@@ -1,4 +1,7 @@
 //! Rust wrapper over Go's reedsolomon module
+//!
+//! Native only: the Go library can't be built for wasm32, where this crate is empty.
+#![cfg(not(target_arch = "wasm32"))]
 
 use std::ffi::c_uchar;
 

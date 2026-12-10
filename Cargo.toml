@@ -7,6 +7,8 @@ members = [
   "grpc",
   "grpc/grpc-macros",
   "leopard-codec",
+  # test-only wrapper around the Go implementation: needs Go and libclang to build natively, empty on wasm32
+  "leopard-codec/go-leopard",
   "node",
   "node-wasm",
   "node-uniffi",
@@ -16,8 +18,6 @@ members = [
   "utils",
   "rsema1d",
 ]
-# test-only wrapper around the Go implementation; building it needs Go and libclang
-exclude = ["leopard-codec/go-leopard"]
 
 [workspace.package]
 version = "1.3.0"

@@ -423,6 +423,13 @@ jobs:
     - name: Install nightly for rustdoc
       run: rustup toolchain install --profile minimal nightly-2026-02-01
 
+    # go-leopard, a workspace member, builds the Go implementation through cgo on native targets
+    - name: Setup Go toolchain
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      with:
+        go-version-file: leopard-codec/go-leopard/go/go.mod
+        cache-dependency-path: leopard-codec/go-leopard/go/go.sum
+
     - name: Missing docs for native
       run: cargo clippy --workspace --all-features -- -D missing-docs
 
@@ -454,7 +461,7 @@ jobs:
       with:
         tool: cargo-udeps
 
-    # `--all-targets` builds leopard-codec's dev-dependency on the Go implementation
+    # go-leopard, a workspace member, builds the Go implementation through cgo on native targets
     - name: Setup Go toolchain
       uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
       with:
@@ -483,6 +490,13 @@ jobs:
       uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
       with:
         tool: cargo-hack,cargo-minimal-versions
+
+    # go-leopard, a workspace member, builds the Go implementation through cgo on native targets
+    - name: Setup Go toolchain
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      with:
+        go-version-file: leopard-codec/go-leopard/go/go.mod
+        cache-dependency-path: leopard-codec/go-leopard/go/go.sum
 
     - name: Check minimal versions
       run: cargo minimal-versions check --direct --all-features

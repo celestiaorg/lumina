@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-thiserror = "2"
+thiserror.workspace = true
 
 [build-dependencies]
 bindgen = "0.72"
