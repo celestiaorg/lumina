@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/celestiaorg/leopard-codec/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/celestiaorg/leopard-codec/actions/workflows/ci.yml?query=branch%3Amain)
 [![Crates.io](https://img.shields.io/crates/v/leopard-codec.svg)](https://crates.io/crates/leopard-codec)
-[![License](https://img.shields.io/crates/l/leopard-codec.svg)](./LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Coverage](https://codecov.io/gh/celestiaorg/leopard-codec/branch/main/graph/badge.svg)](https://codecov.io/gh/celestiaorg/leopard-codec)
 
 This is a Rust rewrite of a Go `O(n*log n)` implementation of Reed-Solomon codes,
