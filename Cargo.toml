@@ -6,6 +6,7 @@ members = [
   "fibre",
   "grpc",
   "grpc/grpc-macros",
+  "leopard-codec",
   "node",
   "node-wasm",
   "node-uniffi",
@@ -15,6 +16,8 @@ members = [
   "utils",
   "rsema1d",
 ]
+# test-only wrapper around the Go implementation; building it needs Go and libclang
+exclude = ["leopard-codec/go-leopard"]
 
 [workspace.package]
 version = "1.3.0"
@@ -22,7 +25,7 @@ edition = "2024"
 
 [workspace.dependencies]
 blockstore = "0.8"
-leopard-codec = "0.3"
+leopard-codec = { version = "0.3", path = "leopard-codec" }
 lumina-node = { version = "=1.3.0", path = "node" }
 lumina-node-wasm = { version = "=1.3.0", path = "node-wasm" }
 lumina-utils = { version = "=1.3.0", path = "utils" }
@@ -115,6 +118,10 @@ web-sys = "0.3.85"
 # libp2p-core = { path = "../../rust-libp2p/core" }
 # libp2p-swarm = { path = "../../rust-libp2p/swarm" }
 # wasm-bindgen = { path = "../wasm-bindgen" }
+
+# leopard-codec property tests compare against the Go implementation and are too slow unoptimized
+[profile.test.package.leopard-codec]
+opt-level = 3
 
 # Uncomment this if you need debug symbols in release.
 # Also check node-wasm's `Cargo.toml`.

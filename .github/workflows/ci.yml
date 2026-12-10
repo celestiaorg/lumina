@@ -40,6 +40,7 @@ jobs:
           - lumina-utils
           - lumina-cli
           - rsema1d
+          - leopard-codec
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -53,15 +54,23 @@ jobs:
         # this disables default behavior of `setup-rust-toolchain` to put `-D warnings` which overwrites `.cargo/config.toml`
         rustflags: ""
 
+    # leopard-codec's tests compare against the Go implementation through cgo
+    - name: Setup Go toolchain
+      if: matrix.crate == 'leopard-codec'
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      with:
+        go-version-file: leopard-codec/go-leopard/go/go.mod
+        cache-dependency-path: leopard-codec/go-leopard/go/go.sum
+
     - name: Run clippy for native
       run: cargo clippy --all-targets --all-features -p ${{ matrix.crate }} -- -D warnings --no-deps
 
     - name: Run clippy for wasm32
-      if: matrix.crate != 'celestia-fibre' && matrix.crate != 'rsema1d'
+      if: matrix.crate != 'celestia-fibre' && matrix.crate != 'rsema1d' && matrix.crate != 'leopard-codec'
       run: cargo clippy --all-targets --all-features --target=wasm32-unknown-unknown -p ${{ matrix.crate }} -- -D warnings --no-deps
 
     - name: Run clippy for wasm32 library
-      if: matrix.crate == 'celestia-fibre' || matrix.crate == 'rsema1d'
+      if: matrix.crate == 'celestia-fibre' || matrix.crate == 'rsema1d' || matrix.crate == 'leopard-codec'
       run: cargo clippy --lib --all-features --target=wasm32-unknown-unknown -p ${{ matrix.crate }} -- -D warnings --no-deps
 
 
@@ -79,14 +88,23 @@ jobs:
         cache-workspaces: |
           types/fuzz
           rsema1d/fuzz
+          leopard-codec/fuzz
         # this disables default behavior of `setup-rust-toolchain` to put `-D warnings` which overwrites `.cargo/config.toml`
         rustflags: ""
+
+    # the leopard-codec fuzz target compares against the Go implementation through cgo
+    - name: Setup Go toolchain
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      with:
+        go-version-file: leopard-codec/go-leopard/go/go.mod
+        cache-dependency-path: leopard-codec/go-leopard/go/go.sum
 
     # the fuzz crates are outside of the workspace, so they aren't covered by the `clippy` job
     - name: Run clippy for fuzz targets
       run: |
         cargo clippy --all-targets --manifest-path types/fuzz/Cargo.toml -- -D warnings --no-deps
         cargo clippy --all-targets --manifest-path rsema1d/fuzz/Cargo.toml -- -D warnings --no-deps
+        cargo clippy --all-targets --locked --manifest-path leopard-codec/fuzz/Cargo.toml -- -D warnings --no-deps
 
 
   test:
@@ -118,6 +136,9 @@ jobs:
           - name: lumina-utils
           - name: lumina-cli
           - name: rsema1d
+          # `go: true` for crates whose tests compare against a Go implementation through cgo
+          - name: leopard-codec
+            go: true
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -126,6 +147,13 @@ jobs:
       uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
       with:
         cache-key: ${{ matrix.crate.name }}
+
+    - name: Setup Go toolchain
+      if: matrix.crate.go
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      with:
+        go-version-file: leopard-codec/go-leopard/go/go.mod
+        cache-dependency-path: leopard-codec/go-leopard/go/go.sum
 
     - name: Install cargo-llvm-cov
       uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
@@ -426,6 +454,13 @@ jobs:
       with:
         tool: cargo-udeps
 
+    # `--all-targets` builds leopard-codec's dev-dependency on the Go implementation
+    - name: Setup Go toolchain
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      with:
+        go-version-file: leopard-codec/go-leopard/go/go.mod
+        cache-dependency-path: leopard-codec/go-leopard/go/go.sum
+
     - name: Check for unused dependencies
       run: cargo udeps --all-targets --all-features
 
@@ -487,6 +522,8 @@ jobs:
             dir: cli
           - name: rsema1d
             dir: rsema1d
+          - name: leopard-codec
+            dir: leopard-codec
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
