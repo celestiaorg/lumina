@@ -15,7 +15,7 @@
 //! The generic implementation of this merkle tree lives in [`nmt-rs`]. This module is
 //! a wrapper around that with Celestia specific defaults and functionalities.
 //!
-//! [`nmt-rs`]: https://github.com/sovereign-labs/nmt-rs
+//! [`nmt-rs`]: https://github.com/celestiaorg/lumina/tree/main/nmt-rs
 
 #[cfg(feature = "uniffi")]
 use crate::error::UniffiError;

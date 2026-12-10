@@ -1,6 +1,6 @@
 # Fuzzing
 
-Install [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) and a nightly Rust toolchain, then run a target from the repository root:
+Install [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) and a nightly Rust toolchain, then run a target from the `nmt-rs/` directory:
 
 ```sh
 cargo install cargo-fuzz --locked
