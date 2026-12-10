@@ -246,8 +246,10 @@ fn encode_inner(shards: &mut [&mut [u8]], data_shards: usize, shard_size: usize)
     let mtrunc = m.min(data_shards);
 
     // 'work' is a temporary buffer where the parity shards are computed.
-    // the first half of it is where the resulting parity shards will end up.
-    let mut work_mem = vec![0; 2 * m * shard_size];
+    // the first m rows are where the resulting parity shards will end up,
+    // another m rows are needed if the data doesn't fit in m.
+    let rows = if m < data_shards { 2 * m } else { m };
+    let mut work_mem = vec![0; rows * shard_size];
     let mut work: Vec<_> = work_mem.chunks_exact_mut(shard_size).collect();
 
     let skew_lut = &lut::FFT_SKEW[m - 1..];
@@ -587,35 +589,67 @@ fn prepare(log_m: u8) -> Mul {
     std::array::from_fn(|bit| mul_log(1 << bit, log_m))
 }
 
-/// x[] ^= y[] * m, for slices of the same length, a multiple of 64 bytes
+/// Multiplies the elements of 64 bytes of a shard by m. Without lookups, so that it
+/// vectorizes.
+#[inline(always)]
+fn mul64(input: &[u8; 64], m: &Mul) -> [u8; 64] {
+    let mut out = [0u8; 64];
+    for (bit, &product) in m.iter().enumerate() {
+        for (out, &input) in out.iter_mut().zip(input) {
+            *out ^= product & 0u8.wrapping_sub((input >> bit) & 1);
+        }
+    }
+    out
+}
+
+// The kernels below take slices of the same length, a multiple of 64 bytes, and
+// work one 64-byte block at a time, so that each pass over a block vectorizes.
+
+/// x[] ^= y[] * m
+#[cfg(any(test, feature = "bench-internals"))]
 fn mul_add(x: &mut [u8], y: &[u8], m: &Mul) {
     debug_assert!(x.len() == y.len() && x.len() % 64 == 0);
     for (x, y) in x.chunks_exact_mut(64).zip(y.chunks_exact(64)) {
-        let product = bitsliced_mul(y.try_into().unwrap(), m);
+        let product = mul64(y.try_into().unwrap(), m);
         for (x, p) in x.iter_mut().zip(product) {
             *x ^= p;
         }
     }
 }
 
-/// out[] = input[] * m, for slices of the same length, a multiple of 64 bytes
+/// out[] = input[] * m
 fn mul(out: &mut [u8], input: &[u8], m: &Mul) {
     debug_assert!(out.len() == input.len() && out.len() % 64 == 0);
     for (out, input) in out.chunks_exact_mut(64).zip(input.chunks_exact(64)) {
-        out.copy_from_slice(&bitsliced_mul(input.try_into().unwrap(), m));
+        out.copy_from_slice(&mul64(input.try_into().unwrap(), m));
     }
 }
 
-/// Multiplies 64 elements without lookups, so that it vectorizes.
-#[inline(always)]
-fn bitsliced_mul(input: &[u8; 64], products: &Mul) -> [u8; 64] {
-    let mut out = [0u8; 64];
-    for (bit, &product) in products.iter().enumerate() {
-        for (out, &input) in out.iter_mut().zip(input) {
-            *out ^= product & 0u8.wrapping_sub((input >> bit) & 1);
+/// FFT butterfly: x[] ^= y[] * m, then y[] ^= x[]
+fn fft2(x: &mut [u8], y: &mut [u8], m: &Mul) {
+    debug_assert!(x.len() == y.len() && x.len() % 64 == 0);
+    for (x, y) in x.chunks_exact_mut(64).zip(y.chunks_exact_mut(64)) {
+        let product = mul64((&*y).try_into().unwrap(), m);
+        for ((x, y), p) in x.iter_mut().zip(y).zip(product) {
+            *x ^= p;
+            *y ^= *x;
         }
     }
-    out
+}
+
+/// IFFT butterfly: y[] ^= x[], then x[] ^= y[] * m
+fn ifft2(x: &mut [u8], y: &mut [u8], m: &Mul) {
+    debug_assert!(x.len() == y.len() && x.len() % 64 == 0);
+    for (x, y) in x.chunks_exact_mut(64).zip(y.chunks_exact_mut(64)) {
+        // not `slice_xor`: a call per 64 bytes made the codec about 35% slower
+        for (x, y) in x.iter().zip(y.iter_mut()) {
+            *y ^= x;
+        }
+        let product = mul64((&*y).try_into().unwrap(), m);
+        for (x, p) in x.iter_mut().zip(product) {
+            *x ^= p;
+        }
+    }
 }
 
 /// The multiplier of a butterfly, `None` if it is exp(MODULUS), which means only xor.
@@ -828,9 +862,9 @@ fn ifft_dit4(
 
 // 2-way butterfly inverse, only the xor without a multiplier (a skew of MODULUS)
 fn ifft_dit2(x: &mut [u8], y: &mut [u8], m: &Option<Mul>) {
-    slice_xor(&*x, y);
-    if let Some(m) = m {
-        mul_add(x, y, m);
+    match m {
+        Some(m) => ifft2(x, y, m),
+        None => slice_xor(&*x, y),
     }
 }
 
@@ -913,10 +947,10 @@ fn fft_dit4(
 
 // 2-way butterfly forward, only the xor without a multiplier (a skew of MODULUS)
 fn fft_dit2(x: &mut [u8], y: &mut [u8], m: &Option<Mul>) {
-    if let Some(m) = m {
-        mul_add(x, y, m);
+    match m {
+        Some(m) => fft2(x, y, m),
+        None => slice_xor(&*x, y),
     }
-    slice_xor(&*x, y);
 }
 
 fn slices_xor<'a>(output: &mut [&mut [u8]], input: impl Iterator<Item = &'a [u8]>) {
@@ -1356,6 +1390,32 @@ mod tests {
             for (&a, &product) in acc.iter().zip(&out) {
                 assert_eq!(a, 0xA5 ^ product, "log_m={log_m}");
             }
+        }
+    }
+
+    /// The fused butterflies against their definition: a multiply-add and a xor.
+    #[test]
+    fn butterflies_match_mul_add_and_xor() {
+        let mut rng = StdRng::seed_from_u64(3);
+        let (mut x, mut y) = (vec![0u8; 192], vec![0u8; 192]);
+        for log_m in 0..=u8::MAX {
+            rng.fill(&mut x[..]);
+            rng.fill(&mut y[..]);
+            let m = prepare(log_m);
+
+            let (mut fx, mut fy) = (x.clone(), y.clone());
+            fft2(&mut fx, &mut fy, &m);
+            let (mut ex, mut ey) = (x.clone(), y.clone());
+            mul_add(&mut ex, &ey, &m);
+            slice_xor(&ex, &mut ey);
+            assert!(fx == ex && fy == ey, "fft2, log_m={log_m}");
+
+            let (mut fx, mut fy) = (x.clone(), y.clone());
+            ifft2(&mut fx, &mut fy, &m);
+            let (mut ex, mut ey) = (x.clone(), y.clone());
+            slice_xor(&ex, &mut ey);
+            mul_add(&mut ex, &ey, &m);
+            assert!(fx == ex && fy == ey, "ifft2, log_m={log_m}");
         }
     }
 
