@@ -88,6 +88,15 @@ jobs:
     - name: Run tests
       run: cargo test --all-features
 
+    - name: Run each benchmark once
+      run: cargo bench --all-features --bench leopard --bench kernels -- --test
+
+    - name: Run each Go benchmark once
+      working-directory: go-leopard/go
+      run: |
+        go vet ./...
+        go test -run '^$' -bench . -benchtime 1x ./bench
+
 
   coverage:
     if: github.event_name == 'push'

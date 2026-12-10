@@ -26,6 +26,34 @@ mod gf16;
 /// lookup tables
 mod lut;
 
+/// Internal kernels exposed for the benchmarks. Not a stable API.
+#[cfg(feature = "bench-internals")]
+#[doc(hidden)]
+#[allow(missing_docs)]
+pub mod bench_internals {
+    use super::{Field, Gf16, Gf8};
+
+    pub fn gf8_mul(out: &mut [u8], input: &[u8], log_m: u8) {
+        Gf8::mul(out, input, log_m)
+    }
+
+    pub fn gf8_mul_add(x: &mut [u8], y: &[u8], log_m: u8) {
+        Gf8::mul_add(x, y, log_m)
+    }
+
+    pub fn gf16_mul(out: &mut [u8], input: &[u8], log_m: u16) {
+        Gf16::mul(out, input, log_m)
+    }
+
+    pub fn gf16_mul_add(x: &mut [u8], y: &[u8], log_m: u16) {
+        Gf16::mul_add(x, y, log_m)
+    }
+
+    pub fn slice_xor(input: &[u8], output: &mut [u8]) {
+        super::slice_xor(input, output)
+    }
+}
+
 /// Possible errors that can happen when interacting with Leopard.
 #[derive(Debug, Error)]
 pub enum LeopardError {
