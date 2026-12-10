@@ -29,7 +29,7 @@ celestia-types.workspace = true
 lumina-utils = { workspace = true, features = ["time", "executor", "failover"] }
 
 async-trait = { workspace = true }
-bytes.workspace = true
+bytes = { workspace = true, features = ["serde"] }
 dyn-clone = "1"
 futures.workspace = true
 hex.workspace = true
@@ -70,6 +70,7 @@ celestia-rpc.workspace = true
 futures.workspace = true
 lumina-utils = { workspace = true, features = ["test-utils"] }
 rand.workspace = true
+serde_json.workspace = true
 tracing-subscriber.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]

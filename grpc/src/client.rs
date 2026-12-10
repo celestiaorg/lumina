@@ -1021,9 +1021,6 @@ impl GrpcClient {
             Err(e) => return Err(e),
         };
 
-        // All clones are dropped by now, so this hands the buffer back without copying.
-        let tx = Vec::from(tx);
-
         Ok(BroadcastedTx { tx, hash, sequence })
     }
 
@@ -1064,7 +1061,6 @@ impl GrpcClient {
         context: &Context,
     ) -> Result<TxInfo> {
         let BroadcastedTx { tx, hash, sequence } = tx;
-        let tx = Bytes::from(tx);
         let mut interval = Interval::new(Duration::from_millis(cfg.confirmation_interval_ms));
 
         loop {
