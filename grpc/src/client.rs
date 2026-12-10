@@ -260,21 +260,12 @@ impl GrpcClient {
     /// Broadcast prepared and serialised transaction
     pub fn broadcast_tx(
         &self,
-        tx_bytes: Vec<u8>,
-        mode: BroadcastMode,
-    ) -> AsyncGrpcCall<TxResponse> {
-        self.broadcast_tx_bytes(Bytes::from(tx_bytes), mode)
-    }
-
-    /// Same as [`GrpcClient::broadcast_tx`], with the transaction in a shared buffer.
-    fn broadcast_tx_bytes(
-        &self,
-        tx_bytes: Bytes,
+        tx_bytes: impl Into<Bytes>,
         mode: BroadcastMode,
     ) -> AsyncGrpcCall<TxResponse> {
         let failover = self.inner.failover.clone();
         let param = SharedBroadcastTxRequest {
-            tx_bytes,
+            tx_bytes: tx_bytes.into(),
             mode: mode.into(),
         };
 
@@ -879,60 +870,21 @@ impl GrpcClient {
             memo: cfg.memo.clone().unwrap_or_default(),
             ..RawTxBody::default()
         };
-        // `tx` is filled in after signing, on every attempt.
-        let mut blob_tx = RawBlobTx {
+        let blob_tx = RawBlobTx {
             tx: Vec::new(),
             blobs: blobs.into_iter().map(Into::into).collect(),
             type_id: BLOB_TX_TYPE_ID.to_string(),
         };
 
-        // in case parallel submission failed because of the sequence mismatch,
-        // we update the account, resign and broadcast transaction
-        loop {
-            let res = self
-                .calculate_transaction_gas_params(
-                    &pfb,
-                    &cfg,
-                    chain_id.clone(),
-                    &mut account,
-                    context,
-                )
-                .await;
-
-            // if gas limit is not provided, we simulate the transaction
-            // which can also signal that sequence is wrong
-            if let Some(new_sequence) = res.as_ref().err().and_then(extract_sequence_on_mismatch) {
-                account.base.sequence = new_sequence?;
-                continue;
-            }
-
-            let (gas_limit, gas_price) = res?;
-            let fee = (gas_limit as f64 * gas_price).ceil() as u64;
-
-            let tx = sign_tx(
-                pfb.clone(),
-                chain_id.clone(),
-                &account.base,
-                account.pubkey,
-                account.signer,
-                gas_limit,
-                fee,
-            )
-            .await?;
-
-            blob_tx.tx = tx.encode_to_vec();
-
-            let res = self
-                .broadcast_tx_with_account(blob_tx.encode_to_vec(), &cfg, &mut account, context)
-                .await;
-
-            if let Some(new_sequence) = res.as_ref().err().and_then(extract_sequence_on_mismatch) {
-                account.base.sequence = new_sequence?;
-                continue;
-            }
-
-            break res;
-        }
+        self.sign_and_broadcast_with_account(
+            &pfb,
+            Some(blob_tx),
+            chain_id,
+            &cfg,
+            &mut account,
+            context,
+        )
+        .await
     }
 
     async fn sign_and_broadcast_tx(
@@ -942,22 +894,29 @@ impl GrpcClient {
         context: &Context,
     ) -> Result<BroadcastedTx> {
         let ChainState { chain_id, .. } = self.load_chain_state(context).await?;
-
         // lock the account; tx signing and broadcast must be atomic
         // because node requires all transactions to be sequenced by account.sequence
         let mut account = self.lock_account(context).await?;
 
+        self.sign_and_broadcast_with_account(&tx, None, chain_id, &cfg, &mut account, context)
+            .await
+    }
+
+    /// Sign `body` and broadcast it, inside `blob_tx` if one is given.
+    async fn sign_and_broadcast_with_account(
+        &self,
+        body: &RawTxBody,
+        mut blob_tx: Option<RawBlobTx>,
+        chain_id: &Id,
+        cfg: &TxConfig,
+        account: &mut AccountGuard<'_>,
+        context: &Context,
+    ) -> Result<BroadcastedTx> {
         // in case parallel submission failed because of the sequence mismatch,
         // we update the account, resign and broadcast transaction
         loop {
             let res = self
-                .calculate_transaction_gas_params(
-                    &tx,
-                    &cfg,
-                    chain_id.clone(),
-                    &mut account,
-                    context,
-                )
+                .calculate_transaction_gas_params(body, cfg, chain_id.clone(), account, context)
                 .await;
 
             // if gas limit is not provided, we simulate the transaction
@@ -971,7 +930,7 @@ impl GrpcClient {
             let fee = (gas_limit as f64 * gas_price).ceil() as u64;
 
             let tx = sign_tx(
-                tx.clone(),
+                body.clone(),
                 chain_id.clone(),
                 &account.base,
                 account.pubkey,
@@ -979,10 +938,20 @@ impl GrpcClient {
                 gas_limit,
                 fee,
             )
-            .await?;
+            .await?
+            .encode_to_vec();
+
+            // Blobs stay in `blob_tx` across attempts; only the signed tx is replaced.
+            let tx = match &mut blob_tx {
+                Some(blob_tx) => {
+                    blob_tx.tx = tx;
+                    blob_tx.encode_to_vec()
+                }
+                None => tx,
+            };
 
             let res = self
-                .broadcast_tx_with_account(tx.encode_to_vec(), &cfg, &mut account, context)
+                .broadcast_tx_with_account(tx, cfg, account, context)
                 .await;
 
             if let Some(new_sequence) = res.as_ref().err().and_then(extract_sequence_on_mismatch) {
@@ -1031,7 +1000,7 @@ impl GrpcClient {
         context: &Context,
     ) -> Result<TxResponse> {
         let resp = self
-            .broadcast_tx_bytes(tx, BroadcastMode::Sync)
+            .broadcast_tx(tx, BroadcastMode::Sync)
             .context(context)
             .await?;
 
