@@ -26,14 +26,24 @@ shards are needed (up to 65536), the same way as in the `klauspost/reedsolomon`
 with `WithLeopardGF(true)`.
 `Leopard<Gf8>` and `Leopard<Gf16>` always use the given one, `Leopard<Gf16>` being the same as `WithLeopardGF16(true)`.
 
-The 16-bit field is computed with [reed-solomon-simd](https://crates.io/crates/reed-solomon-simd),
-which picks SSSE3, AVX2 or NEON at runtime when the CPU has them. The 8-bit field is implemented
-here, without SIMD.
-
 - [x] Encoding parity shards using 8-bit leopard algorithm
 - [x] Reconstructing shards using 8-bit leopard algorithm
 - [x] Encoding parity shards using 16-bit leopard algorithm
 - [x] Reconstructing shards using 16-bit leopard algorithm
+
+## Performance
+
+The 16-bit field is computed with [reed-solomon-simd](https://crates.io/crates/reed-solomon-simd),
+which picks SSSE3, AVX2 or NEON at runtime when the CPU has them.
+
+The 8-bit field multiplications are written without table lookups so that the compiler
+vectorizes them, which makes the speed depend on the vector instructions enabled at
+compile time:
+
+- x86_64: the default target has only SSE2. Enable AVX2 with `-C target-cpu=x86-64-v3`,
+  or `-C target-cpu=native` for the build machine.
+- wasm32: enable SIMD with `-C target-feature=+simd128`. Without it the
+  multiplications are scalar and more than 10 times slower.
 
 ## Testing
 
