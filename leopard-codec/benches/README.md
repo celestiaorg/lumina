@@ -11,6 +11,9 @@ cargo bench --bench leopard
 # GF(2^8) / GF(2^16) multiplication and xor kernels
 cargo bench --features bench-internals --bench kernels
 
+# one number to track across optimisation work: geomean_ms, about 20 s
+cargo bench --bench campaign
+
 # klauspost/reedsolomon (used by celestia-app through rsmt2d), the same shapes except reconstruct_one
 cd go-leopard/go && go test -run '^$' -bench . -benchmem ./bench
 ```
@@ -37,6 +40,7 @@ cargo bench --bench leopard -- --baseline before
 | `eds/512B` | extending a `k x k` square to `2k x 2k`: the `3k` encode calls of lumina's `ExtendedDataSquare::from_ods`, on a preallocated square (allocating the shares is not timed) |
 | `encode/64KiB`, `reconstruct/64KiB` | large shards, where the multiplication kernels dominate over per-call overhead |
 | `kernels` | single kernel calls over 512 B and 64 KiB buffers |
+| `campaign` | without criterion: the median of `eds/512B` at `k = 128, 256, 512` (9, 5 and 3 runs) and of `reconstruct/512B` at `k = 128, 512`, in ms, and their geometric mean `geomean_ms`. Each component weighs the same in it, so a 5% change of one component moves it by about 1%. Compare it only between runs on the same machine. |
 
 Throughput counts only the original data bytes (`k * shard size`, `k * k * 512` for `eds`), the same as rsema1d. klauspost's and reed-solomon-simd's own benchmarks also count the parity bytes, so their reported throughput is about twice as high for the same speed.
 

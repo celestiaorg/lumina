@@ -5,10 +5,11 @@
 #![allow(missing_docs)]
 
 use std::hint::black_box;
-use std::iter;
 
 use criterion::{criterion_group, criterion_main, BatchSize, BenchmarkId, Criterion, Throughput};
-use rand::{rngs::StdRng, RngCore, SeedableRng};
+
+mod common;
+use common::{eds_layout, extend, parity, random_shards, without_data, SHARE_SIZE};
 
 struct Shape {
     size: usize,
@@ -20,7 +21,7 @@ struct Shape {
 
 /// Celestia shares.
 const SHARES: Shape = Shape {
-    size: 512,
+    size: SHARE_SIZE,
     label: "512B",
     ks: &[16, 64, 128, 256, 512],
     sample_size: 100,
@@ -36,17 +37,6 @@ const LARGE_SHARDS: Shape = Shape {
 
 const LEOPARD: &str = "leopard-codec";
 const RS_SIMD: &str = "reed-solomon-simd";
-
-fn random_shards(count: usize, size: usize) -> Vec<Vec<u8>> {
-    let mut rng = StdRng::seed_from_u64(count as u64 ^ size as u64);
-    (0..count)
-        .map(|_| {
-            let mut shard = vec![0; size];
-            rng.fill_bytes(&mut shard);
-            shard
-        })
-        .collect()
-}
 
 fn bench_encode(c: &mut Criterion, shape: &Shape) {
     let mut group = c.benchmark_group(format!("encode/{}", shape.label));
@@ -83,17 +73,10 @@ fn bench_reconstruct(c: &mut Criterion, shape: &Shape) {
         group.throughput(Throughput::Bytes((k * shape.size) as u64));
         let data = random_shards(k, shape.size);
 
-        let mut shards = data.clone();
-        shards.resize(2 * k, vec![0; shape.size]);
-        leopard_codec::encode(&mut shards, k).unwrap();
-        let parity = shards.split_off(k);
+        let parity = parity(&data);
         group.bench_function(BenchmarkId::new(LEOPARD, format!("k={k}")), |b| {
             b.iter_batched(
-                || {
-                    let mut shards = vec![Vec::new(); k];
-                    shards.extend(parity.iter().cloned());
-                    shards
-                },
+                || without_data(&parity),
                 |mut shards| {
                     leopard_codec::reconstruct(black_box(&mut shards), k).unwrap();
                     shards
@@ -136,35 +119,6 @@ fn bench_reconstruct_one(c: &mut Criterion) {
                 BatchSize::LargeInput,
             )
         });
-    }
-}
-
-/// The `2k x 2k` layout of lumina's `ExtendedDataSquare::from_ods`, with zeroed parity shares.
-fn eds_layout(ods: Vec<Vec<u8>>, k: usize) -> Vec<Vec<u8>> {
-    let width = 2 * k;
-    let mut eds = Vec::with_capacity(width * width);
-    let mut ods = ods.into_iter();
-    for _ in 0..k {
-        eds.extend(ods.by_ref().take(k));
-        eds.extend(iter::repeat_with(|| vec![0; SHARES.size]).take(k));
-    }
-    eds.resize(width * width, vec![0; SHARES.size]);
-    eds
-}
-
-/// The encoding of lumina's `ExtendedDataSquare::from_ods`: rows of the original data, then
-/// all columns, then rows of the bottom half.
-fn extend(eds: &mut [Vec<u8>], k: usize) {
-    let width = 2 * k;
-    for row in eds.chunks_mut(width).take(k) {
-        leopard_codec::encode(row, k).unwrap();
-    }
-    for col in 0..k {
-        let mut col: Vec<_> = eds.iter_mut().skip(col).step_by(width).collect();
-        leopard_codec::encode(&mut col, k).unwrap();
-    }
-    for row in eds.chunks_mut(width).skip(k) {
-        leopard_codec::encode(row, k).unwrap();
     }
 }
 
