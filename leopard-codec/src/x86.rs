@@ -55,6 +55,52 @@ pub(crate) fn gf8_butterfly<const FFT: bool>(x: &mut [u8], y: &mut [u8], basis: 
     true
 }
 
+/// 8-bit field: two FFT (`FFT`) or IFFT layers over the 4 rows `r` in one pass, with the
+/// basis products of `[m01, m23, m02]` as in [`gf8_mul`], `None` for a butterfly which
+/// only xors. FFT: `m02` on rows (0, 2) and (1, 3), then `m01` on (0, 1) and `m23` on
+/// (2, 3); IFFT the other way round. False, with nothing written, if the CPU has no
+/// kernels.
+pub(crate) fn gf8_dit4<const FFT: bool>(r: [&mut [u8]; 4], m: [Option<&[u8; 8]>; 3]) -> bool {
+    let Some(k) = kernels() else { return false };
+    // which butterflies multiply, the others only xor
+    let mask = m
+        .iter()
+        .enumerate()
+        .fold(0, |a, (i, m)| a | (m.is_some() as u8) << i);
+    let m = m.map(|m| m.unwrap_or(&[0; 8]));
+    macro_rules! dispatch {
+        ($($mask:literal)*) => {
+            match (k, mask) {
+                $(
+                    // SAFETY: the CPU has avx2 and gfni
+                    (Kernels::Gfni, $mask) => unsafe { gf8_dit4_gfni::<FFT, $mask>(r, m) },
+                    // SAFETY: the CPU has avx2
+                    (Kernels::Avx2, $mask) => unsafe { gf8_dit4_avx2::<FFT, $mask>(r, m) },
+                )*
+                _ => unreachable!(),
+            }
+        };
+    }
+    dispatch!(0 1 2 3 4 5 6 7);
+    true
+}
+
+#[target_feature(enable = "avx2")]
+fn gf8_dit4_avx2<const FFT: bool, const MASK: u8>(r: [&mut [u8]; 4], m: [&[u8; 8]; 3]) {
+    let t = [gf8_tables(m[0]), gf8_tables(m[1]), gf8_tables(m[2])];
+    dit4_loop::<FFT, MASK>(r, |i, v| gf8_shuffle(v, &t[i]));
+}
+
+#[target_feature(enable = "avx2,gfni")]
+fn gf8_dit4_gfni<const FFT: bool, const MASK: u8>(r: [&mut [u8]; 4], m: [&[u8; 8]; 3]) {
+    let a = [
+        gf8_bit_matrix(m[0]),
+        gf8_bit_matrix(m[1]),
+        gf8_bit_matrix(m[2]),
+    ];
+    dit4_loop::<FFT, MASK>(r, |i, v| _mm256_gf2p8affine_epi64_epi8::<0>(v, a[i]));
+}
+
 #[target_feature(enable = "avx2")]
 fn gf8_mul_avx2<const ADD: bool>(x: &mut [u8], y: &[u8], basis: &[u8; 8]) {
     let t = gf8_tables(basis);
@@ -125,6 +171,55 @@ fn butterfly_loop<const FFT: bool>(
         }
         store(x, xv);
         store(y, yv);
+    }
+}
+
+/// The two layers of 4-way butterflies on each 32-byte block of the 4 rows, loaded once,
+/// in registers through both layers, and stored once: 32 rather than 64 bytes, so the
+/// blocks, the tables and the temporaries fit the 16 registers. `product(i, v)`
+/// multiplies by multiplier `i` of `[m01, m23, m02]`, used only if bit `i` of `MASK` is set,
+/// the butterfly only xors otherwise.
+#[inline]
+#[target_feature(enable = "avx2")]
+fn dit4_loop<const FFT: bool, const MASK: u8>(
+    r: [&mut [u8]; 4],
+    product: impl Fn(usize, __m256i) -> __m256i,
+) {
+    let [r0, r1, r2, r3] = r;
+    let blocks = (r0.as_chunks_mut::<32>().0.iter_mut())
+        .zip(r1.as_chunks_mut::<32>().0)
+        .zip(r2.as_chunks_mut::<32>().0)
+        .zip(r3.as_chunks_mut::<32>().0);
+    for (((b0, b1), b2), b3) in blocks {
+        // SAFETY: each block is 32 bytes, read and written unaligned
+        let ld = |b: &[u8; 32]| unsafe { _mm256_loadu_si256(b.as_ptr().cast()) };
+        let mut v = [ld(b0), ld(b1), ld(b2), ld(b3)];
+        let mut butterfly = |x: usize, y: usize, m: usize| {
+            if MASK & (1 << m) == 0 {
+                v[y] = _mm256_xor_si256(v[y], v[x]);
+            } else if FFT {
+                v[x] = _mm256_xor_si256(v[x], product(m, v[y]));
+                v[y] = _mm256_xor_si256(v[y], v[x]);
+            } else {
+                v[y] = _mm256_xor_si256(v[y], v[x]);
+                v[x] = _mm256_xor_si256(v[x], product(m, v[y]));
+            }
+        };
+        if FFT {
+            butterfly(0, 2, 2);
+            butterfly(1, 3, 2);
+            butterfly(0, 1, 0);
+            butterfly(2, 3, 1);
+        } else {
+            butterfly(0, 1, 0);
+            butterfly(2, 3, 1);
+            butterfly(0, 2, 2);
+            butterfly(1, 3, 2);
+        }
+        for (b, v) in [b0, b1, b2, b3].into_iter().zip(v) {
+            // SAFETY: as the loads
+            unsafe { _mm256_storeu_si256(b.as_mut_ptr().cast(), v) };
+        }
     }
 }
 

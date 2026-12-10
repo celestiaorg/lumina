@@ -728,6 +728,17 @@ fn mul_simd<const ADD: bool>(x: &mut [u8], y: &[u8], m: &Mul) -> bool {
     false
 }
 
+/// Two FFT (`FFT`) or IFFT layers over 4 rows with the multipliers `[m01, m23, m02]` in
+/// one pass, as `ifft_dit4` and `fft_dit4`. False, with nothing written, if the CPU has no
+/// kernels.
+#[allow(unused_variables)]
+fn dit4_simd<const FFT: bool>(r: [&mut [u8]; 4], m: [&Option<Mul>; 3]) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    return x86::gf8_dit4::<FFT>(r, m.map(Option::as_ref));
+    #[allow(unreachable_code)]
+    false
+}
+
 /// `fft2` if `FFT`, else `ifft2`, as `mul_simd`.
 #[allow(unused_variables)]
 fn butterfly_simd<const FFT: bool>(x: &mut [u8], y: &mut [u8], m: &Mul) -> bool {
@@ -1004,12 +1015,19 @@ fn ifft_dit4(
     m23: &Option<Mul>,
     m02: &Option<Mul>,
 ) {
-    // TODO: support AVX2 if enabled
-    // No simd version
-
     let (dist0, dist1) = work.split_at_mut(dist);
     let (dist1, dist2) = dist1.split_at_mut(dist);
     let (dist2, dist3) = dist2.split_at_mut(dist);
+
+    let rows = [
+        &mut *dist0[0],
+        &mut *dist1[0],
+        &mut *dist2[0],
+        &mut *dist3[0],
+    ];
+    if dit4_simd::<false>(rows, [m01, m23, m02]) {
+        return;
+    }
 
     // First layer:
     ifft_dit2(dist0[0], dist1[0], m01);
@@ -1089,12 +1107,19 @@ fn fft_dit4(
     m23: &Option<Mul>,
     m02: &Option<Mul>,
 ) {
-    // TODO: support AVX2 if enabled
-    // No simd version
-
     let (dist0, dist1) = work.split_at_mut(dist);
     let (dist1, dist2) = dist1.split_at_mut(dist);
     let (dist2, dist3) = dist2.split_at_mut(dist);
+
+    let rows = [
+        &mut *dist0[0],
+        &mut *dist1[0],
+        &mut *dist2[0],
+        &mut *dist3[0],
+    ];
+    if dit4_simd::<true>(rows, [m01, m23, m02]) {
+        return;
+    }
 
     // First layer:
     fft_dit2(dist0[0], dist2[0], m02);
@@ -1597,6 +1622,48 @@ mod tests {
             slice_xor(&ex, &mut ey);
             mul_add(&mut ex, &ey, &m);
             assert!(fx == ex && fy == ey, "ifft2, log_m={log_m}");
+        }
+    }
+
+    /// The 4-way butterflies, fused into one pass where the CPU has kernels, against two
+    /// layers of 2-way ones, with and without multipliers.
+    #[test]
+    fn dit4_matches_two_layers_of_dit2() {
+        let mut rng = StdRng::seed_from_u64(7);
+        let muls: Vec<Option<Mul>> = (0..=u8::MAX)
+            .step_by(5)
+            .map(butterfly)
+            .chain([None])
+            .collect();
+        for i in 0..muls.len() {
+            let [m01, m23, m02] = [0, 1, 2].map(|j| muls[(i + 7 * j) % muls.len()]);
+            for fft in [false, true] {
+                let rows = random_shards(&mut rng, 4, 192);
+                let mut fused = rows.clone();
+                let mut refs: Vec<&mut [u8]> = fused.iter_mut().map(|r| &mut r[..]).collect();
+                if fft {
+                    fft_dit4(&mut refs, 1, &m01, &m23, &m02);
+                } else {
+                    ifft_dit4(&mut refs, 1, &m01, &m23, &m02);
+                }
+
+                let mut pairs = rows;
+                let [r0, r1, r2, r3] = &mut pairs[..] else {
+                    unreachable!()
+                };
+                if fft {
+                    fft_dit2(r0, r2, &m02);
+                    fft_dit2(r1, r3, &m02);
+                    fft_dit2(r0, r1, &m01);
+                    fft_dit2(r2, r3, &m23);
+                } else {
+                    ifft_dit2(r0, r1, &m01);
+                    ifft_dit2(r2, r3, &m23);
+                    ifft_dit2(r0, r2, &m02);
+                    ifft_dit2(r1, r3, &m02);
+                }
+                assert!(fused == pairs, "fft={fft} i={i}");
+            }
         }
     }
 
