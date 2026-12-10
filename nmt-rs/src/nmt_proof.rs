@@ -4,12 +4,13 @@
 //! - A range of leaves all exists in the same namespace
 use crate::maybestd::{mem, vec::Vec};
 use crate::{
+    check_proof_completeness,
     namespaced_hash::{NamespaceId, NamespaceMerkleHasher, NamespacedHash},
     simple_merkle::{
         db::NoopDb, error::RangeProofError, proof::Proof, tree::MerkleHash,
         utils::compute_num_left_siblings,
     },
-    NamespaceMerkleTree,
+    NamespaceMerkleTree, RangeCompleteness,
 };
 
 /// A proof of some statement about a namespaced merkle tree.
@@ -125,6 +126,57 @@ where
             self.siblings(),
             self.start_idx() as usize,
         )
+    }
+
+    /// Verify that the provided *raw* leaves are (1) present and (2) form a contiguous subset of some namespace,
+    /// and report, for each side, whether the range is complete: whether no leaf of `leaf_namespace` exists in
+    /// the tree to its left or right. See [`RangeCompleteness`] for how the max namespace is treated.
+    ///
+    /// Completeness is only computed once the proof has been verified. On success, [`Self::start_idx`] and
+    /// [`Self::end_idx`] are the verified bounds of the range. Absence proofs and empty ranges are rejected.
+    ///
+    /// When the tree ignores the max namespace, a range in the max namespace is rejected as well: its
+    /// completeness can't be proven. Use [`Self::verify_range`] to prove the inclusion of such leaves.
+    pub fn verify_range_completeness(
+        &self,
+        root: &NamespacedHash<NS_ID_SIZE>,
+        raw_leaves: &[impl AsRef<[u8]>],
+        leaf_namespace: NamespaceId<NS_ID_SIZE>,
+    ) -> Result<RangeCompleteness, RangeProofError> {
+        self.verify_range_completeness_with_hasher(
+            root,
+            raw_leaves,
+            leaf_namespace,
+            M::with_ignore_max_ns(self.ignores_max_ns()),
+        )
+    }
+
+    /// Like [`NamespaceProof::verify_range_completeness`], hashing with the provided hasher.
+    pub fn verify_range_completeness_with_hasher(
+        &self,
+        root: &NamespacedHash<NS_ID_SIZE>,
+        raw_leaves: &[impl AsRef<[u8]>],
+        leaf_namespace: NamespaceId<NS_ID_SIZE>,
+        hasher: M,
+    ) -> Result<RangeCompleteness, RangeProofError> {
+        // An empty range only verifies against the empty root, where the start index is not bound by the proof
+        if raw_leaves.is_empty() {
+            return Err(RangeProofError::NoLeavesProvided);
+        }
+        // A sibling covering both ordinary and max namespace leaves reports an ordinary namespace as its max,
+        // so it can't show that no max namespace leaf lies to the left of the range
+        if hasher.ignores_max_ns() && leaf_namespace == NamespaceId::MAX_ID {
+            return Err(RangeProofError::MalformedProof(
+                "completeness of the max namespace cannot be proven when the max namespace is ignored",
+            ));
+        }
+        self.verify_range_with_hasher(root, raw_leaves, leaf_namespace, hasher)?;
+        Ok(check_proof_completeness(
+            self.siblings(),
+            self.start_idx() as usize,
+            leaf_namespace,
+            leaf_namespace,
+        ))
     }
 
     /// Narrows the proof range: uses an existing proof to create

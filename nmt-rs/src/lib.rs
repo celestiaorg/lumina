@@ -65,36 +65,21 @@ pub type CelestiaNmt = NamespaceMerkleTree<
     CELESTIA_NS_ID_SIZE,
 >;
 
-/// Checks if a proof contains any partial namespaces
+/// Checks, for each side of a range, whether the proof shows that no leaf of the range's boundary namespace lies
+/// beyond it. Must only be called after the range proof has been verified: verification ensures `siblings`
+/// holds exactly one left sibling per set bit of `leaves_start_idx`.
 fn check_proof_completeness<const NS_ID_SIZE: usize>(
-    leaves: &[NamespacedHash<NS_ID_SIZE>],
-    proof: &[NamespacedHash<NS_ID_SIZE>],
-    num_left_siblings: usize,
-) -> RangeProofType {
-    // Check if the proof is complete
-    let mut proof_type = RangeProofType::Complete;
-
-    if num_left_siblings != 0 {
-        let rightmost_left_sibling = &proof[num_left_siblings - 1];
-        if rightmost_left_sibling.max_namespace() >= leaves[0].min_namespace() {
-            proof_type = RangeProofType::Partial
-        }
-    }
-
-    let num_right_siblings = proof.len() - num_left_siblings;
-    if num_right_siblings != 0 {
-        let leftmost_right_sibling = &proof[num_left_siblings];
-        if leftmost_right_sibling.min_namespace()
-            <= leaves
-                .last()
-                .expect("leaves has already been checked to be non-empty")
-                .max_namespace()
-        {
-            proof_type = RangeProofType::Partial
-        }
-    }
-
-    proof_type
+    siblings: &[NamespacedHash<NS_ID_SIZE>],
+    leaves_start_idx: usize,
+    first_leaf_min_ns: NamespaceId<NS_ID_SIZE>,
+    last_leaf_max_ns: NamespaceId<NS_ID_SIZE>,
+) -> RangeCompleteness {
+    let num_left_siblings = compute_num_left_siblings(leaves_start_idx);
+    let left = num_left_siblings == 0
+        || siblings[num_left_siblings - 1].max_namespace() < first_leaf_min_ns;
+    let right = siblings.len() == num_left_siblings
+        || siblings[num_left_siblings].min_namespace() > last_leaf_max_ns;
+    RangeCompleteness { left, right }
 }
 
 /// A namespaced merkle tree, implemented as a wrapper around a simple merkle tree.
@@ -218,8 +203,20 @@ where
         self.inner
             .check_range_proof(root, leaves, proof, leaves_start_idx)?;
 
-        let num_left_siblings = compute_num_left_siblings(leaves_start_idx);
-        Ok(check_proof_completeness(leaves, proof, num_left_siblings))
+        let completeness = check_proof_completeness(
+            proof,
+            leaves_start_idx,
+            leaves[0].min_namespace(),
+            leaves
+                .last()
+                .expect("leaves has already been checked to be non-empty")
+                .max_namespace(),
+        );
+        if completeness.left && completeness.right {
+            Ok(RangeProofType::Complete)
+        } else {
+            Ok(RangeProofType::Partial)
+        }
     }
 
     /// Creates a range proof providing the sibling hashes required to show that a set of values really does occur in
@@ -442,6 +439,23 @@ pub enum RangeProofType {
     Partial,
 }
 
+/// Whether a verified range of leaves from a single namespace is complete on each side, i.e. whether the proof shows
+/// that no leaf of that namespace exists in the tree to the left or to the right of the range.
+///
+/// Returned by [`NamespaceProof::verify_range_completeness`], which doesn't report the completeness of a range in
+/// the max namespace when the tree ignores the max namespace.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub struct RangeCompleteness {
+    /// No leaf of the namespace lies to the left of the range.
+    pub left: bool,
+    /// No leaf of the namespace lies to the right of the range.
+    ///
+    /// When the tree ignores the max namespace, a right sibling made only of max namespace leaves counts as
+    /// complete. For a Celestia EDS row, this means that no more leaves of the namespace exist in this row,
+    /// not that the namespace ends in the block.
+    pub right: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use crate::maybestd::vec::Vec;
@@ -451,7 +465,9 @@ mod tests {
         namespaced_hash::{NamespaceId, NamespacedSha2Hasher},
         nmt_proof::NamespaceProof,
         simple_merkle::db::MemDb,
-        NamespaceMerkleTree, NamespacedHash, RangeProofType, CELESTIA_NS_ID_SIZE,
+        simple_merkle::proof::Proof,
+        NamespaceMerkleTree, NamespacedHash, RangeCompleteness, RangeProofType,
+        CELESTIA_NS_ID_SIZE,
     };
 
     type DefaultNmt<const NS_ID_SIZE: usize> = NamespaceMerkleTree<
@@ -873,6 +889,207 @@ mod tests {
         test_namespace_verification_impl::<24>();
         test_namespace_verification_impl::<CELESTIA_NS_ID_SIZE>();
         test_namespace_verification_impl::<32>();
+    }
+
+    fn range_completeness(
+        ns_ids: &[u64],
+        range: core::ops::Range<usize>,
+        namespace: u64,
+    ) -> Result<RangeCompleteness, RangeProofError> {
+        let mut tree = tree_from_namespace_ids::<8>(ns_ids);
+        let (leaves, proof) = tree.get_range_with_proof(range);
+        proof.verify_range_completeness(&tree.root(), &leaves, ns_id_from_u64(namespace))
+    }
+
+    #[test]
+    fn test_range_completeness() {
+        let max = u64::MAX;
+        // (leaf namespaces, proven range, range namespace, left complete, right complete)
+        type Case<'a> = (&'a [u64], core::ops::Range<usize>, u64, bool, bool);
+        let cases: &[Case] = &[
+            // both sides complete, partial left, partial right
+            (&[1, 2, 2, 2, 3], 1..4, 2, true, true),
+            (&[1, 2, 2, 2, 3], 2..4, 2, false, true),
+            (&[1, 2, 2, 2, 3], 1..3, 2, true, false),
+            // partial on both sides
+            (&[1, 2, 2, 2, 2, 3], 2..4, 2, false, false),
+            // range starting at index 0
+            (&[2, 2, 3, 4], 0..2, 2, true, true),
+            (&[2, 2, 3, 4], 0..1, 2, true, false),
+            // range ending at the last leaf
+            (&[1, 2, 3, 3], 3..4, 3, false, true),
+            (&[1, 2, 3, 3], 2..4, 3, true, true),
+            // single leaf tree, whose proof is empty
+            (&[5], 0..1, 5, true, true),
+            // max namespace leaves to the right of the range are ignored
+            (&[1, 2, 2, max, max, max], 1..3, 2, true, true),
+            (&[1, 2, 2, 2, max, max], 1..3, 2, true, false),
+        ];
+        for (ns_ids, range, namespace, left, right) in cases {
+            assert_eq!(
+                range_completeness(ns_ids, range.clone(), *namespace),
+                Ok(RangeCompleteness {
+                    left: *left,
+                    right: *right
+                }),
+                "ns_ids: {ns_ids:?}, range: {range:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_range_completeness_rejects_max_namespace_when_ignored() {
+        let max = u64::MAX;
+        let namespace = ns_id_from_u64(max);
+
+        // The left sibling of 2..4 covers a leaf of namespace 1 and a leaf of the max namespace. Since the max
+        // namespace is ignored, its namespace range is 1..=1, which hides the max namespace leaf at index 1.
+        let mut tree = tree_from_namespace_ids::<8>([1, max, max, max]);
+        let (leaves, proof) = tree.get_range_with_proof(2..4);
+        assert_eq!(
+            proof.rightmost_left_sibling().unwrap().max_namespace(),
+            ns_id_from_u64(1)
+        );
+        proof
+            .verify_range(&tree.root(), &leaves, namespace)
+            .unwrap();
+        assert!(matches!(
+            proof.verify_range_completeness(&tree.root(), &leaves, namespace),
+            Err(RangeProofError::MalformedProof(_))
+        ));
+
+        // The max namespace is rejected whatever the shape of the tree
+        for (ns_ids, range) in [
+            (&[1, 2, 2, max, max, max][..], 3..4),
+            (&[1, 2, 2, max, max, max][..], 3..6),
+            (&[max, max][..], 0..2),
+        ] {
+            assert!(
+                matches!(
+                    range_completeness(ns_ids, range.clone(), max),
+                    Err(RangeProofError::MalformedProof(_))
+                ),
+                "ns_ids: {ns_ids:?}, range: {range:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_range_completeness_of_max_namespace_when_not_ignored() {
+        let max = u64::MAX;
+        let namespace = ns_id_from_u64(max);
+        let mut tree = NamespaceMerkleTree::<
+            MemDb<NamespacedHash<8>>,
+            NamespacedSha2Hasher<8>,
+            8,
+        >::with_hasher(NamespacedSha2Hasher::with_ignore_max_ns(false));
+        for (i, ns_id) in [1, max, max, max].into_iter().enumerate() {
+            let data = format!("leaf_{i}");
+            tree.push_leaf(data.as_bytes(), ns_id_from_u64(ns_id))
+                .unwrap();
+        }
+        let root = tree.root();
+
+        // (proven range, left complete, right complete)
+        for (range, left, right) in [(2..4, false, true), (1..4, true, true), (1..3, true, false)] {
+            let (leaves, proof) = tree.get_range_with_proof(range.clone());
+            assert_eq!(
+                proof.verify_range_completeness(&root, &leaves, namespace),
+                Ok(RangeCompleteness { left, right }),
+                "range: {range:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_range_completeness_rejects_flipped_ignore_max_ns() {
+        let max = u64::MAX;
+        let namespace = ns_id_from_u64(max);
+        let mut tree = tree_from_namespace_ids::<8>([1, max, max, max]);
+        let root = tree.root();
+
+        // Claiming that the tree does not ignore the max namespace doesn't get around the rejection:
+        // the recomputed root then covers the max namespace, which the real root does not.
+        let (leaves, mut proof) = tree.get_range_with_proof(2..4);
+        let NamespaceProof::PresenceProof { ignore_max_ns, .. } = &mut proof else {
+            unreachable!();
+        };
+        *ignore_max_ns = false;
+        assert_eq!(
+            proof.verify_range_completeness(&root, &leaves, namespace),
+            Err(RangeProofError::InvalidRoot)
+        );
+    }
+
+    #[test]
+    fn test_range_completeness_single_leaf_proof_is_empty() {
+        let mut tree = tree_from_namespace_ids::<8>([5]);
+        let (_, proof) = tree.get_range_with_proof(0..1);
+        assert!(proof.siblings().is_empty());
+    }
+
+    #[test]
+    fn test_range_completeness_rejects_tampered_sibling_bounds() {
+        let mut tree = tree_from_namespace_ids::<8>([1, 2, 2, 2, 3]);
+        let root = tree.root();
+        let namespace = ns_id_from_u64(2);
+
+        // Range 2..4 is partial on the left: its rightmost left sibling covers leaves 0..2, in namespaces 1..=2.
+        // Range 1..3 is partial on the right: its leftmost right sibling is leaf 3, in namespace 2.
+        // Narrow the namespace range of that sibling as if it held no leaf of namespace 2.
+        for (range, sibling_idx, (min_ns, max_ns)) in [(2..4, 0, (1, 1)), (1..3, 1, (3, 3))] {
+            let (leaves, mut proof) = tree.get_range_with_proof(range);
+            let NamespaceProof::PresenceProof { proof: inner, .. } = &mut proof else {
+                unreachable!();
+            };
+            let sibling = &mut inner.siblings[sibling_idx];
+            assert!(sibling.min_namespace() <= namespace && namespace <= sibling.max_namespace());
+            *sibling = NamespacedHash::new(
+                ns_id_from_u64(min_ns),
+                ns_id_from_u64(max_ns),
+                sibling.hash(),
+            );
+
+            assert_eq!(
+                proof.verify_range_completeness(&root, &leaves, namespace),
+                Err(RangeProofError::InvalidRoot)
+            );
+            assert_eq!(
+                proof.verify_range(&root, &leaves, namespace),
+                Err(RangeProofError::InvalidRoot)
+            );
+        }
+    }
+
+    #[test]
+    fn test_range_completeness_rejects_absence_and_empty_proofs() {
+        let mut tree = tree_from_namespace_ids::<8>([1, 2, 4]);
+        let namespace = ns_id_from_u64(3);
+        let proof = tree.get_namespace_proof(namespace);
+        assert!(proof.is_of_absence());
+        let leaf: &[&[u8]] = &[b"leaf_2"];
+        assert!(matches!(
+            proof.verify_range_completeness(&tree.root(), leaf, namespace),
+            Err(RangeProofError::MalformedProof(_))
+        ));
+
+        // An empty range verifies against the empty root, but its completeness is not reported
+        let mut empty = DefaultNmt::<8>::new();
+        let proof = NamespaceProof::<NamespacedSha2Hasher<8>, 8>::PresenceProof {
+            proof: Proof {
+                siblings: Vec::new(),
+                range: core::ops::Range { start: 7, end: 3 },
+            },
+            ignore_max_ns: true,
+        };
+        let no_leaves: &[&[u8]] = &[];
+        proof
+            .verify_range(&empty.root(), no_leaves, namespace)
+            .unwrap();
+        assert_eq!(
+            proof.verify_range_completeness(&empty.root(), no_leaves, namespace),
+            Err(RangeProofError::NoLeavesProvided)
+        );
     }
 
     #[allow(unused)]
