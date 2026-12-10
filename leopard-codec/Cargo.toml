@@ -19,10 +19,29 @@ bytes = { version = "1", default-features = false }
 thiserror = { version = "2", default-features = false }
 
 [dev-dependencies]
+criterion = { version = "0.7", default-features = false, features = ["rayon", "cargo_bench_support"] }
 go-leopard = { path = "go-leopard" }
 proptest = "1"
 rand = "0.9"
+reed-solomon-simd = "3.1"
 test-strategy = "0.4"
+
+[features]
+# Exposes internal kernels to the benchmarks. Unstable: may change or be removed in any release.
+bench-internals = []
+
+[lib]
+# Only the criterion benches; libtest's bench harness rejects criterion's flags.
+bench = false
+
+[[bench]]
+name = "leopard"
+harness = false
+
+[[bench]]
+name = "kernels"
+harness = false
+required-features = ["bench-internals"]
 
 [workspace]
 members = ["go-leopard"]
