@@ -39,7 +39,7 @@ jobs:
         restore-keys: fuzz-corpus-
 
     - name: Run fuzzer
-      run: cargo fuzz run differential -- -max_total_time=300 -rss_limit_mb=4096
+      run: cargo fuzz run --target x86_64-unknown-linux-gnu differential -- -max_total_time=300 -rss_limit_mb=4096
 
     - name: Upload failing inputs
       if: failure()
