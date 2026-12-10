@@ -88,6 +88,12 @@ jobs:
     - name: Run tests
       run: cargo test --all-features
 
+    # The runners have AVX2, so the portable field multiplications only run with it off.
+    - name: Run tests without the x86_64 SIMD kernels
+      env:
+        RUSTFLAGS: -D warnings --cfg leopard_no_simd
+      run: cargo test --all-features
+
     - name: Run each benchmark once
       run: cargo bench --all-features --bench leopard --bench kernels -- --test
 
@@ -96,6 +102,46 @@ jobs:
       run: |
         go vet ./...
         go test -run '^$' -bench . -benchtime 1x ./bench
+
+
+  test-arm:
+    runs-on: ubuntu-24.04-arm
+    name: test on aarch64
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup toolchain
+      uses: actions-rust-lang/setup-rust-toolchain@v1
+
+    - name: Install Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.27.x'
+
+    - name: Run tests
+      run: cargo test --all-features
+
+
+  test-msrv:
+    runs-on: ubuntu-latest
+    name: test with the minimum supported rust version
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup toolchain
+      uses: actions-rust-lang/setup-rust-toolchain@v1
+
+    - name: Install Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.27.x'
+
+    - name: Run tests with the rust-version of Cargo.toml
+      run: |
+        msrv=$(cargo metadata --no-deps --format-version 1 |
+          jq -r '.packages[] | select(.name == "leopard-codec") | .rust_version')
+        rustup toolchain install "$msrv" --profile minimal
+        cargo "+$msrv" test --all-features
 
 
   coverage:
@@ -207,6 +253,8 @@ jobs:
     - docs
     - fmt
     - test
+    - test-arm
+    - test-msrv
     - unused-deps
     - minimal-versions
     - msrv
