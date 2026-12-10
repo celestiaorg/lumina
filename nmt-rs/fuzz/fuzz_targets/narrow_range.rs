@@ -69,7 +69,7 @@ fn check(input: &mut Unstructured<'_>) -> arbitrary::Result<()> {
     }
 
     let narrowed = proof.narrow_range_with_hasher(&left, &right, hasher());
-    if tamper % 6 == 0 {
+    if tamper.is_multiple_of(6) {
         let narrowed = narrowed.expect("narrowing a valid proof must succeed");
         assert_eq!(narrowed, tree.build_range_proof(new_start..new_end));
         assert!(narrowed

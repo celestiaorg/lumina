@@ -40,6 +40,7 @@ jobs:
           - lumina-utils
           - lumina-cli
           - rsema1d
+          - nmt-rs
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -57,11 +58,11 @@ jobs:
       run: cargo clippy --all-targets --all-features -p ${{ matrix.crate }} -- -D warnings --no-deps
 
     - name: Run clippy for wasm32
-      if: matrix.crate != 'celestia-fibre' && matrix.crate != 'rsema1d'
+      if: matrix.crate != 'celestia-fibre' && matrix.crate != 'rsema1d' && matrix.crate != 'nmt-rs'
       run: cargo clippy --all-targets --all-features --target=wasm32-unknown-unknown -p ${{ matrix.crate }} -- -D warnings --no-deps
 
     - name: Run clippy for wasm32 library
-      if: matrix.crate == 'celestia-fibre' || matrix.crate == 'rsema1d'
+      if: matrix.crate == 'celestia-fibre' || matrix.crate == 'rsema1d' || matrix.crate == 'nmt-rs'
       run: cargo clippy --lib --all-features --target=wasm32-unknown-unknown -p ${{ matrix.crate }} -- -D warnings --no-deps
 
 
@@ -79,6 +80,7 @@ jobs:
         cache-workspaces: |
           types/fuzz
           rsema1d/fuzz
+          nmt-rs/fuzz
         # this disables default behavior of `setup-rust-toolchain` to put `-D warnings` which overwrites `.cargo/config.toml`
         rustflags: ""
 
@@ -87,6 +89,7 @@ jobs:
       run: |
         cargo clippy --all-targets --manifest-path types/fuzz/Cargo.toml -- -D warnings --no-deps
         cargo clippy --all-targets --manifest-path rsema1d/fuzz/Cargo.toml -- -D warnings --no-deps
+        cargo clippy --all-targets --manifest-path nmt-rs/fuzz/Cargo.toml -- -D warnings --no-deps
 
 
   test:
@@ -118,6 +121,7 @@ jobs:
           - name: lumina-utils
           - name: lumina-cli
           - name: rsema1d
+          - name: nmt-rs
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -360,6 +364,38 @@ jobs:
       run: ./rsema1d/scripts/run_go_compat.sh
 
 
+  # nmt-rs supports no_std: check every feature combination, and without std on a target that has none,
+  # so a dependency that pulls in std fails the build.
+  nmt-rs-features:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+    - name: Setup toolchain
+      uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+      with:
+        target: thumbv7em-none-eabi
+        cache-key: nmt-rs-features
+        # this disables default behavior of `setup-rust-toolchain` to put `-D warnings` which overwrites `.cargo/config.toml`
+        rustflags: ""
+
+    - name: Install cargo-hack
+      uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+      with:
+        tool: cargo-hack
+
+    - name: Check feature powerset
+      env:
+        RUSTFLAGS: -D warnings
+      run: cargo hack --feature-powerset check -p nmt-rs
+
+    - name: Check no_std feature powerset
+      env:
+        RUSTFLAGS: -D warnings
+      run: cargo hack --feature-powerset --exclude-features std,default check -p nmt-rs --target thumbv7em-none-eabi
+
+
   fmt:
     runs-on: ubuntu-latest
 
@@ -523,6 +559,7 @@ jobs:
     - test-js
     - test-rsema1d-go-compat
     - test-rsema1d-aarch64
+    - nmt-rs-features
     - build-wasm
     - fmt
     - docs
