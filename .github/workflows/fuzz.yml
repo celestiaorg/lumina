@@ -27,10 +27,10 @@ jobs:
             sanitizer: none
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
     - name: Setup toolchain
-      uses: actions-rust-lang/setup-rust-toolchain@v1
+      uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
       with:
         toolchain: nightly
         cache-key: fuzz-${{ matrix.target }}-${{ runner.arch }}
@@ -38,7 +38,7 @@ jobs:
         rustflags: ""
 
     - name: Install cargo-fuzz
-      uses: taiki-e/install-action@v2
+      uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
       with:
         tool: cargo-fuzz
 
@@ -54,7 +54,7 @@ jobs:
 
     # The corpus is shared across architectures; only the save key is per-arch so they don't collide.
     - name: Restore corpus
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: rsema1d/fuzz/corpus/${{ matrix.target }}
         key: rsema1d-fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}-${{ runner.arch }}
@@ -68,14 +68,14 @@ jobs:
 
     - name: Save corpus
       if: always()
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: rsema1d/fuzz/corpus/${{ matrix.target }}
         key: rsema1d-fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}-${{ runner.arch }}
 
     - name: Upload crashes
       if: failure()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: rsema1d-fuzz-${{ matrix.target }}-${{ runner.arch }}-artifacts
         path: rsema1d/fuzz/artifacts/${{ matrix.target }}
@@ -106,10 +106,10 @@ jobs:
             args: -max_len=131072
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
     - name: Setup toolchain
-      uses: actions-rust-lang/setup-rust-toolchain@v1
+      uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
       with:
         toolchain: nightly
         cache-key: fuzz-types-${{ matrix.target }}
@@ -117,12 +117,12 @@ jobs:
         rustflags: ""
 
     - name: Install cargo-fuzz
-      uses: taiki-e/install-action@v2
+      uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
       with:
         tool: cargo-fuzz
 
     - name: Restore corpus
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: types/fuzz/corpus/${{ matrix.target }}
         key: types-fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
@@ -138,14 +138,14 @@ jobs:
 
     - name: Save corpus
       if: always()
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: types/fuzz/corpus/${{ matrix.target }}
         key: types-fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
 
     - name: Upload crashes
       if: failure()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: types-fuzz-${{ matrix.target }}-artifacts
         path: types/fuzz/artifacts/${{ matrix.target }}
