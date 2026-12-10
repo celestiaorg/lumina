@@ -39,6 +39,10 @@ name = "leopard"
 harness = false
 
 [[bench]]
+name = "campaign"
+harness = false
+
+[[bench]]
 name = "kernels"
 harness = false
 required-features = ["bench-internals"]

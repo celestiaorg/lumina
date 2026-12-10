@@ -1108,9 +1108,6 @@ mod tests {
             (256, 1, 64),
             (255, 2, 64),
             (129, 128, 64),
-            // an extended data square of celestia with 512 bytes shares
-            (256, 256, 512),
-            (512, 512, 512),
             // more parity than data
             (1, 256, 64),
             (4, 508, 64),
@@ -1129,6 +1126,16 @@ mod tests {
 
         for (data_shards, parity_shards, shard_size) in amounts {
             check_amounts(&mut rng, data_shards, parity_shards, shard_size);
+        }
+    }
+
+    /// Rows of celestia's extended data squares with 512 byte shares, as lumina
+    /// uses them, in both fields, against Go, with deterministic erasure patterns.
+    #[test]
+    fn celestia_share_shapes() {
+        let mut rng = StdRng::seed_from_u64(0);
+        for k in [16, 64, 128, 256, 512] {
+            check_amounts(&mut rng, k, k, 512);
         }
     }
 
@@ -1772,10 +1779,12 @@ mod tests {
 
     /// Deterministic erasures of as many shards as can be lost: all the parity,
     /// the leading shards, the trailing data (wrapping around to the trailing parity
-    /// if there is more parity than data) and shards spread evenly.
-    fn erasure_patterns(data_shards: usize, parity_shards: usize) -> [Vec<usize>; 4] {
+    /// if there is more parity than data) and shards spread evenly. Patterns which
+    /// coincide, such as the leading shards and the trailing data with as much parity
+    /// as data, are returned once.
+    fn erasure_patterns(data_shards: usize, parity_shards: usize) -> Vec<Vec<usize>> {
         let total_shards = data_shards + parity_shards;
-        [
+        let mut patterns = vec![
             (data_shards..total_shards).collect(),
             (0..parity_shards).collect(),
             (0..parity_shards)
@@ -1784,7 +1793,10 @@ mod tests {
             (0..parity_shards)
                 .map(|i| i * total_shards / parity_shards)
                 .collect(),
-        ]
+        ];
+        patterns.sort();
+        patterns.dedup();
+        patterns
     }
 
     /// Shards filled by xorshift, to not depend on the algorithm of the rand crate.
