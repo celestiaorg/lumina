@@ -144,3 +144,75 @@ func BenchmarkEDS(b *testing.B) {
 		})
 	}
 }
+
+// The shape of Fibre in celestia-app, as benches/fibre.rs: 4096 data and 12288 parity
+// shards of 32 KiB in the 16-bit field, after celestia-app's BenchmarkLeopardGF16Production
+// and BenchmarkLeopardGF16Reconstruct "single" cases. The missing shards keep their memory
+// (shard[:0]) as there. reconstruct restores every missing shard, as leopard-codec does;
+// reconstruct_data only the data, which is what Fibre calls.
+func BenchmarkFibre(b *testing.B) {
+	const data, parity, size = 4096, 12288, 32 << 10
+	enc, err := reedsolomon.New(data, parity, reedsolomon.WithLeopardGF16(true))
+	if err != nil {
+		b.Fatal(err)
+	}
+	shards := reedsolomon.AllocAligned(data+parity, size)
+	rng := rand.New(rand.NewSource(1))
+	for i := range data {
+		rng.Read(shards[i])
+	}
+	if err := enc.Encode(shards); err != nil {
+		b.Fatal(err)
+	}
+
+	b.Run("encode", func(b *testing.B) {
+		b.SetBytes(data * size)
+		for b.Loop() {
+			if err := enc.Encode(shards); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+
+	patterns := []struct {
+		name    string
+		present []bool
+	}{{"parity", make([]bool, data+parity)}, {"random", make([]bool, data+parity)}}
+	for i := data; i < 2*data; i++ {
+		patterns[0].present[i] = true
+	}
+	for _, i := range rand.New(rand.NewSource(100)).Perm(data + parity)[:data] {
+		patterns[1].present[i] = true
+	}
+
+	for _, op := range []string{"reconstruct", "reconstruct_data"} {
+		for _, p := range patterns {
+			b.Run(op+"/"+p.name, func(b *testing.B) {
+				// a copy, so the restored shards don't overwrite the encoded set
+				input := reedsolomon.AllocAligned(data+parity, size)
+				for i := range input {
+					copy(input[i], shards[i])
+				}
+				in := make([][]byte, data+parity)
+				b.SetBytes(data * size)
+				for b.Loop() {
+					for i, shard := range input {
+						if p.present[i] {
+							in[i] = shard
+						} else {
+							in[i] = shard[:0]
+						}
+					}
+					if op == "reconstruct" {
+						err = enc.Reconstruct(in)
+					} else {
+						err = enc.ReconstructData(in)
+					}
+					if err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+		}
+	}
+}
