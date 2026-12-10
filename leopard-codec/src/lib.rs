@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+use std::cell::Cell;
 use std::marker::PhantomData;
 
 use thiserror::Error;
@@ -104,6 +105,8 @@ pub type Result<T, E = LeopardError> = std::result::Result<T, E>;
 /// more than that with the 16-bit one, the same way as `klauspost/reedsolomon` does
 /// with the `WithLeopardGF(true)` option. Use [`Leopard`] to pick the field.
 ///
+/// Every thread which calls it keeps a scratch buffer of up to 1 MiB until it exits.
+///
 /// # Errors
 ///
 /// If the amounts of data and parity shards are invalid or unsupported,
@@ -169,6 +172,8 @@ impl<F: Field> Leopard<F> {
     ///
     /// The first `data_shards` shards will be the treated as data shards
     /// and the rest as parity shards.
+    ///
+    /// Every thread which calls it keeps a scratch buffer of up to 1 MiB until it exits.
     ///
     /// # Errors
     ///
@@ -251,8 +256,10 @@ fn encode_inner(shards: &mut [&mut [u8]], data_shards: usize, shard_size: usize)
     // the first m rows are where the resulting parity shards will end up,
     // another m rows are needed if the data doesn't fit in m.
     let rows = if m < data_shards { 2 * m } else { m };
-    let mut work_mem = vec![0; rows * shard_size];
-    let mut work: Vec<_> = work_mem.chunks_exact_mut(shard_size).collect();
+    let mut work_mem = take_work_mem(rows * shard_size);
+    let mut work: Vec<_> = aligned(&mut work_mem, rows * shard_size)
+        .chunks_exact_mut(shard_size)
+        .collect();
 
     let skew_lut = &lut::FFT_SKEW[m - 1..];
 
@@ -298,6 +305,9 @@ fn encode_inner(shards: &mut [&mut [u8]], data_shards: usize, shard_size: usize)
     for (shard, work) in shards[data_shards..].iter_mut().zip(work.iter()) {
         shard.copy_from_slice(work);
     }
+
+    drop(work);
+    put_work_mem(work_mem);
 }
 
 /// Validates shards amounts.
@@ -340,6 +350,8 @@ fn is_encode_buf_overflow(data_shards: usize, parity_shards: usize, order: usize
 ///
 /// If all the shards are present nothing is done, and the only thing checked
 /// about their length is that it is the same for all of them.
+///
+/// Every thread which calls it keeps a scratch buffer of up to 1 MiB until it exits.
 ///
 /// # Errors
 ///
@@ -391,13 +403,18 @@ fn reconstruct_inner(shards: &mut [&mut Vec<u8>], data_shards: usize, shard_size
 
     eval_error_locator(&mut err_locs, m + data_shards);
 
-    let mut work_mem = vec![0u8; shard_size * n];
-    let mut work: Vec<_> = work_mem.chunks_exact_mut(shard_size).collect();
+    let mut work_mem = take_work_mem(shard_size * n);
+    let mut work: Vec<_> = aligned(&mut work_mem, shard_size * n)
+        .chunks_exact_mut(shard_size)
+        .collect();
 
-    // work <- present shards times the error locator, other rows stay zero
+    // work <- present shards times the error locator, other rows zero. The work buffer
+    // is reused and not zeroed: every row must be written here, the zero mask of the
+    // IFFT and the formal derivative rely on the zero rows.
     for (i, work) in work.iter_mut().enumerate() {
-        if let Some(s) = shard_of_row(i).filter(|&s| !empty_shards_mask[s]) {
-            mul(work, shards[s], &prepare(err_locs[i]));
+        match shard_of_row(i).filter(|&s| !empty_shards_mask[s]) {
+            Some(s) => mul(work, shards[s], &prepare(err_locs[i])),
+            None => work.fill(0),
         }
     }
 
@@ -432,6 +449,54 @@ fn reconstruct_inner(shards: &mut [&mut Vec<u8>], data_shards: usize, shard_size
             let err_loc = prepare(sub_mod(MODULUS, err_locs[i]));
             mul(shards[s], work, &err_loc);
         }
+    }
+
+    drop(work);
+    put_work_mem(work_mem);
+}
+
+/// Work buffers up to this size are kept for the next calls on the thread.
+const MAX_KEPT_WORK_MEM: usize = 1 << 20;
+
+thread_local! {
+    static WORK_MEM: Cell<Vec<u8>> = const { Cell::new(Vec::new()) };
+}
+
+/// The rows of the work buffer start at this alignment, so that the vector loads and
+/// stores of a 64-byte block don't cross cache lines.
+const WORK_ALIGN: usize = 64;
+
+/// Returns a buffer with room for `len` bytes from an address aligned to [`WORK_ALIGN`],
+/// see [`aligned`], which isn't zeroed. Give it back with [`put_work_mem`] to spare the
+/// next call on the thread the allocation and its page faults.
+fn take_work_mem(len: usize) -> Vec<u8> {
+    let len = len + WORK_ALIGN - 1;
+    if len > MAX_KEPT_WORK_MEM {
+        return vec![0; len];
+    }
+    // `try_with` fails if called from a thread local destructor after `WORK_MEM` was
+    // destroyed, a fresh buffer is fine then.
+    let work_mem = WORK_MEM.try_with(Cell::take).unwrap_or_default();
+    if work_mem.len() < len {
+        // a new buffer rather than `resize`, which would over-allocate and copy stale bytes
+        return vec![0; len];
+    }
+    work_mem
+}
+
+/// The `len` bytes of a buffer from [`take_work_mem`] which start at an address aligned
+/// to [`WORK_ALIGN`].
+fn aligned(work_mem: &mut [u8], len: usize) -> &mut [u8] {
+    let start = work_mem.as_ptr().align_offset(WORK_ALIGN);
+    &mut work_mem[start..start + len]
+}
+
+/// Keeps a buffer from [`take_work_mem`] for the next call on the thread, if it is
+/// small enough.
+fn put_work_mem(work_mem: Vec<u8>) {
+    if work_mem.capacity() <= MAX_KEPT_WORK_MEM {
+        // nothing to keep it in if `WORK_MEM` was destroyed already
+        let _ = WORK_MEM.try_with(|cell| cell.set(work_mem));
     }
 }
 
@@ -1915,6 +1980,125 @@ mod tests {
         shard_size: usize,
 
         seed: u64,
+    }
+
+    /// The work buffer is reused between calls without zeroing: fill it with garbage
+    /// before every call and check nothing depends on it.
+    #[test]
+    fn reused_work_mem_is_not_assumed_zeroed() {
+        let poison = || put_work_mem(vec![0xA5; MAX_KEPT_WORK_MEM]);
+        let mut rng = StdRng::seed_from_u64(0);
+
+        for (data_shards, parity_shards, shard_size, gf16) in [
+            (3, 3, 64, false),
+            (3, 3, 64, true),
+            (5, 3, 64, false),
+            (16, 4, 64, false),
+            (100, 28, 128, false),
+            (100, 28, 128, true),
+            (190, 50, 64, false),
+            (300, 7, 64, false),
+            (256, 256, 512, false),
+        ] {
+            let total_shards = data_shards + parity_shards;
+            let case = format!("{data_shards} {parity_shards} {shard_size} {gf16}");
+            let data = random_shards(&mut rng, total_shards, shard_size);
+
+            put_work_mem(vec![0; MAX_KEPT_WORK_MEM]);
+            let mut expected = data.clone();
+            encode_as(&mut expected, data_shards, gf16).unwrap();
+
+            poison();
+            let mut shards = data;
+            encode_as(&mut shards, data_shards, gf16).unwrap();
+            assert!(shards == expected, "{case}");
+
+            for missing in [1, parity_shards] {
+                for idx in index::sample(&mut rng, total_shards, missing) {
+                    shards[idx].clear();
+                }
+                poison();
+                reconstruct_as(&mut shards, data_shards, gf16).unwrap();
+                assert!(shards == expected, "{case} {missing}");
+            }
+        }
+    }
+
+    /// Only buffers up to the limit are kept, and growing one doesn't over-allocate.
+    #[test]
+    fn work_mem_retention() {
+        let kept = || {
+            WORK_MEM.with(|cell| {
+                let work_mem = cell.take();
+                let capacity = work_mem.capacity();
+                cell.set(work_mem);
+                capacity
+            })
+        };
+
+        let slack = WORK_ALIGN - 1;
+        for len in [
+            576 << 10,
+            MAX_KEPT_WORK_MEM - 64 - slack,
+            MAX_KEPT_WORK_MEM - slack,
+        ] {
+            put_work_mem(take_work_mem(len));
+            assert_eq!(kept(), len + slack);
+        }
+
+        put_work_mem(take_work_mem(64));
+        assert_eq!(kept(), MAX_KEPT_WORK_MEM);
+
+        put_work_mem(take_work_mem(MAX_KEPT_WORK_MEM + 1));
+        assert_eq!(kept(), MAX_KEPT_WORK_MEM);
+
+        WORK_MEM.set(Vec::new());
+        put_work_mem(take_work_mem(MAX_KEPT_WORK_MEM + 1));
+        assert_eq!(kept(), 0);
+    }
+
+    /// Encoding and reconstructing from a thread local destructor which runs after
+    /// the work buffer was destroyed.
+    #[test]
+    fn work_mem_after_thread_local_destruction() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        static ROUND_TRIP_OK: AtomicBool = AtomicBool::new(false);
+
+        struct EncodesOnDrop;
+
+        impl Drop for EncodesOnDrop {
+            fn drop(&mut self) {
+                let mut shards = random_shards(&mut StdRng::seed_from_u64(0), 8, 64);
+                encode(&mut shards, 5).unwrap();
+                let expected = shards.clone();
+                shards[0].clear();
+                shards[6].clear();
+                reconstruct(&mut shards, 5).unwrap();
+                ROUND_TRIP_OK.store(shards == expected, Ordering::SeqCst);
+            }
+        }
+
+        thread_local! {
+            static ENCODES_ON_DROP: EncodesOnDrop = const { EncodesOnDrop };
+        }
+
+        std::thread::spawn(|| {
+            // destructors run in reverse order of registration, so `WORK_MEM`,
+            // first used after this, is destroyed before `ENCODES_ON_DROP`
+            ENCODES_ON_DROP.with(|_| ());
+            encode(&mut vec![vec![0u8; 64]; 4], 2).unwrap();
+            assert!(WORK_MEM.with(|cell| {
+                let work_mem = cell.take();
+                let kept = work_mem.capacity() != 0;
+                cell.set(work_mem);
+                kept
+            }));
+        })
+        .join()
+        .unwrap();
+
+        assert!(ROUND_TRIP_OK.load(Ordering::SeqCst));
     }
 
     fn encode_as(shards: &mut [Vec<u8>], data_shards: usize, gf16: bool) -> Result<()> {
