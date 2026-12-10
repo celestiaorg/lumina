@@ -33,9 +33,6 @@ fn main() {
     let (log, exp) = create_log_tables();
     write_table!(&mut outfile, log);
     write_table!(&mut outfile, exp);
-
-    let mul = create_mul_table(&log, &exp);
-    write_table!(&mut outfile, mul);
 }
 
 fn create_log_tables() -> ([u8; ORDER], [u8; ORDER]) {
@@ -72,33 +69,6 @@ fn create_log_tables() -> ([u8; ORDER], [u8; ORDER]) {
     exp_table[MODULUS as usize] = exp_table[0];
 
     (log_table, exp_table)
-}
-
-fn create_mul_table(log_table: &[u8; ORDER], exp_table: &[u8; ORDER]) -> [[u8; ORDER]; ORDER] {
-    let mut mul8_table = [[0u8; ORDER]; ORDER];
-
-    // For each left-multiplicand:
-    // x = 0
-    for lut in mul8_table.iter_mut() {
-        lut[0] = 0;
-    }
-    // x = 1..ORDER
-    for (x, &log_x) in log_table.iter().enumerate().skip(1) {
-        for log_y in 0..=MODULUS {
-            let exp = add_mod(log_x, log_y) as usize;
-            mul8_table[log_y as usize][x] = exp_table[exp];
-        }
-    }
-
-    mul8_table
-}
-
-// z = x + y (mod kModulus)
-const fn add_mod(a: u8, b: u8) -> u8 {
-    let sum = a as u32 + b as u32;
-
-    // Partial reduction step, allowing for kModulus to be returned
-    (sum + (sum >> BITS)) as u8
 }
 
 fn type_name_of_val<T: ?Sized>(_val: &T) -> &'static str {
