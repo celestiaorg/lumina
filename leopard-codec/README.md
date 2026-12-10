@@ -37,11 +37,11 @@ The 16-bit field is computed with [reed-solomon-simd](https://crates.io/crates/r
 which picks SSSE3, AVX2 or NEON at runtime when the CPU has them.
 
 For the 8-bit field, on x86_64, the field multiplications use AVX2, or GFNI with AVX2, when
-the CPU has them, detected at runtime. Elsewhere, and on x86_64 CPUs without AVX2, they are
-written without table lookups so that the compiler vectorizes them, which makes the speed
-depend on the vector instructions enabled at compile time. On wasm32, enable SIMD with
-`-C target-feature=+simd128`. Without it the multiplications are scalar and more than 10
-times slower.
+the CPU has them, detected at runtime. On aarch64 they use NEON, which every aarch64 CPU has.
+Elsewhere, and on x86_64 CPUs without AVX2, they are written without table lookups so that
+the compiler vectorizes them, which makes the speed depend on the vector instructions enabled
+at compile time. On wasm32, enable SIMD with `-C target-feature=+simd128`. Without it the
+multiplications are scalar and more than 10 times slower.
 
 ## Testing
 
@@ -51,7 +51,7 @@ The tests compare the results with the ones of `klauspost/reedsolomon`, so Go is
 cargo test
 ```
 
-To test the portable multiplications on a CPU with AVX2, turn the x86_64 ones off:
+To test the portable multiplications on a CPU with AVX2 or NEON, turn the SIMD ones off:
 
 ```sh
 RUSTFLAGS='--cfg leopard_no_simd' cargo test

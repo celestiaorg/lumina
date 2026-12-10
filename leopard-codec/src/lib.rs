@@ -22,6 +22,8 @@ pub const POLYNOMIAL: usize = 0x11D;
 /// Basis used for generating the 8-bit field logarithm tables
 pub const CANTOR_BASIS: [u8; BITS] = [1, 214, 152, 146, 86, 200, 88, 230];
 
+#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+mod aarch64;
 mod gf16;
 /// lookup tables
 mod lut;
@@ -675,6 +677,8 @@ fn mul64(input: &[u8; 64], m: &Mul) -> [u8; 64] {
 fn mul_simd<const ADD: bool>(x: &mut [u8], y: &[u8], m: &Mul) -> bool {
     #[cfg(target_arch = "x86_64")]
     return x86::gf8_mul::<ADD>(x, y, m);
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    return aarch64::gf8_mul::<ADD>(x, y, m);
     #[allow(unreachable_code)]
     false
 }
@@ -684,6 +688,8 @@ fn mul_simd<const ADD: bool>(x: &mut [u8], y: &[u8], m: &Mul) -> bool {
 fn butterfly_simd<const FFT: bool>(x: &mut [u8], y: &mut [u8], m: &Mul) -> bool {
     #[cfg(target_arch = "x86_64")]
     return x86::gf8_butterfly::<FFT>(x, y, m);
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    return aarch64::gf8_butterfly::<FFT>(x, y, m);
     #[allow(unreachable_code)]
     false
 }
@@ -2187,5 +2193,50 @@ mod tests {
 
     pub(crate) fn xor(a: &[u8], b: &[u8]) -> Vec<u8> {
         a.iter().zip(b).map(|(a, b)| a ^ b).collect()
+    }
+
+    pub(crate) type MulKernel = unsafe fn(&mut [u8], &[u8], &Mul);
+    pub(crate) type ButterflyKernel = unsafe fn(&mut [u8], &mut [u8], &Mul);
+
+    /// Each kernel against `mul64`, `mul` as `[=, ^=]` and `butterfly` as `[ifft, fft]`,
+    /// for every multiplier. Only for kernels the CPU has.
+    pub(crate) fn check_kernels(mul: [MulKernel; 2], butterfly: [ButterflyKernel; 2]) {
+        let mut rng = StdRng::seed_from_u64(5);
+        let (mut x, mut y) = (vec![0u8; 64 * 5], vec![0u8; 64 * 5]);
+        let product = |y: &[u8], m: &Mul| -> Vec<u8> {
+            (y.as_chunks().0).iter().flat_map(|y| mul64(y, m)).collect()
+        };
+
+        for log_m in 0..=u8::MAX {
+            rng.fill(&mut x[..]);
+            rng.fill(&mut y[..]);
+            let m = prepare(log_m);
+            let p = product(&y, &m);
+
+            let mut out = x.clone();
+            // SAFETY: the caller checked the features
+            unsafe { mul[0](&mut out, &y, &m) };
+            assert_eq!(out, p, "mul, log_m={log_m}");
+
+            let mut out = x.clone();
+            // SAFETY: the caller checked the features
+            unsafe { mul[1](&mut out, &y, &m) };
+            assert_eq!(out, xor(&x, &p), "mul_add, log_m={log_m}");
+
+            let (mut fx, mut fy) = (x.clone(), y.clone());
+            // SAFETY: the caller checked the features
+            unsafe { butterfly[1](&mut fx, &mut fy, &m) };
+            let ex = xor(&x, &p);
+            assert!(fx == ex && fy == xor(&y, &ex), "fft, log_m={log_m}");
+
+            let (mut fx, mut fy) = (x.clone(), y.clone());
+            // SAFETY: the caller checked the features
+            unsafe { butterfly[0](&mut fx, &mut fy, &m) };
+            let ey = xor(&x, &y);
+            assert!(
+                fx == xor(&x, &product(&ey, &m)) && fy == ey,
+                "ifft, log_m={log_m}"
+            );
+        }
     }
 }

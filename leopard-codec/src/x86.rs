@@ -233,56 +233,9 @@ fn delta_swap<const S: i32>(x: __m256i, mask: i64) -> __m256i {
 mod tests {
     use std::array;
 
-    use rand::{rngs::StdRng, Rng, SeedableRng};
-
     use super::*;
-    use crate::tests::xor;
-    use crate::{mul64, prepare, Mul};
-
-    type MulKernel = unsafe fn(&mut [u8], &[u8], &Mul);
-    type ButterflyKernel = unsafe fn(&mut [u8], &mut [u8], &Mul);
-
-    /// Each kernel against `mul64`, `mul` as `[=, ^=]` and `butterfly` as `[ifft, fft]`,
-    /// for every multiplier. Only for kernels the CPU has.
-    fn check_kernels(mul: [MulKernel; 2], butterfly: [ButterflyKernel; 2]) {
-        let mut rng = StdRng::seed_from_u64(5);
-        let (mut x, mut y) = (vec![0u8; 64 * 5], vec![0u8; 64 * 5]);
-        let product = |y: &[u8], m: &Mul| -> Vec<u8> {
-            (y.as_chunks().0).iter().flat_map(|y| mul64(y, m)).collect()
-        };
-
-        for log_m in 0..=u8::MAX {
-            rng.fill(&mut x[..]);
-            rng.fill(&mut y[..]);
-            let m = prepare(log_m);
-            let p = product(&y, &m);
-
-            let mut out = x.clone();
-            // SAFETY: the caller checked the features
-            unsafe { mul[0](&mut out, &y, &m) };
-            assert_eq!(out, p, "mul, log_m={log_m}");
-
-            let mut out = x.clone();
-            // SAFETY: the caller checked the features
-            unsafe { mul[1](&mut out, &y, &m) };
-            assert_eq!(out, xor(&x, &p), "mul_add, log_m={log_m}");
-
-            let (mut fx, mut fy) = (x.clone(), y.clone());
-            // SAFETY: the caller checked the features
-            unsafe { butterfly[1](&mut fx, &mut fy, &m) };
-            let ex = xor(&x, &p);
-            assert!(fx == ex && fy == xor(&y, &ex), "fft, log_m={log_m}");
-
-            let (mut fx, mut fy) = (x.clone(), y.clone());
-            // SAFETY: the caller checked the features
-            unsafe { butterfly[0](&mut fx, &mut fy, &m) };
-            let ey = xor(&x, &y);
-            assert!(
-                fx == xor(&x, &product(&ey, &m)) && fy == ey,
-                "ifft, log_m={log_m}"
-            );
-        }
-    }
+    use crate::tests::check_kernels;
+    use crate::{mul64, prepare};
 
     /// Every kernel of the CPU, not only the ones the dispatch picks.
     #[test]
