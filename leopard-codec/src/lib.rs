@@ -258,58 +258,83 @@ fn encode_inner(shards: &mut [&mut [u8]], data_shards: usize, shard_size: usize)
     // the first m rows are where the resulting parity shards will end up,
     // another m rows are needed if the data doesn't fit in m.
     let rows = if m < data_shards { 2 * m } else { m };
-    let mut work_mem = take_work_mem(rows * shard_size);
-    let mut work: Vec<_> = aligned(&mut work_mem, rows * shard_size)
-        .chunks_exact_mut(shard_size)
-        .collect();
+    // columns are independent: the shards are encoded a chunk of columns at a time, so
+    // that the working set of the transforms stays in cache
+    let chunk = chunk_size(shard_size, rows + data_shards, GF8_CHUNK_BUDGET);
+    let mut work_mem = take_work_mem(rows * chunk);
+    let work_buf = aligned(&mut work_mem, rows * chunk);
 
     let skew_lut = &lut::FFT_SKEW[m - 1..];
-
-    ifft_dit_encoder(
-        &shards[..data_shards],
-        mtrunc,
-        &mut work,
-        None, // No xor output
-        m,
-        skew_lut,
-    );
-
     let last_count = data_shards % m;
 
-    // goto skip_body
-    if m < data_shards {
-        let (xor_out, work) = work.split_at_mut(m);
-        let mut n = m;
+    let (data, parity) = shards.split_at_mut(data_shards);
+    let mut data_chunk: Vec<&[u8]> = Vec::with_capacity(data_shards);
 
-        // for sets of m data pieces
-        while n <= data_shards - m {
-            // work <- work xor IFFT(data + i, m, m + i)
-            ifft_dit_encoder(&shards[n..], m, work, Some(xor_out), m, &skew_lut[n..]);
-            n += m;
+    let mut off = 0;
+    while off < shard_size {
+        let end = (off + chunk).min(shard_size);
+        let len = end - off;
+        data_chunk.clear();
+        data_chunk.extend(data.iter().map(|shard| &shard[off..end]));
+        let mut work: Vec<_> = work_buf[..rows * len].chunks_exact_mut(len).collect();
+
+        ifft_dit_encoder(
+            &data_chunk,
+            mtrunc,
+            &mut work,
+            None, // No xor output
+            m,
+            skew_lut,
+        );
+
+        // goto skip_body
+        if m < data_shards {
+            let (xor_out, work) = work.split_at_mut(m);
+            let mut n = m;
+
+            // for sets of m data pieces
+            while n <= data_shards - m {
+                // work <- work xor IFFT(data + i, m, m + i)
+                ifft_dit_encoder(&data_chunk[n..], m, work, Some(xor_out), m, &skew_lut[n..]);
+                n += m;
+            }
+
+            // Handle final partial set of m pieces:
+            if last_count != 0 {
+                ifft_dit_encoder(
+                    &data_chunk[n..],
+                    last_count,
+                    work,
+                    Some(xor_out),
+                    m,
+                    &skew_lut[n..],
+                );
+            }
         }
 
-        // Handle final partial set of m pieces:
-        if last_count != 0 {
-            ifft_dit_encoder(
-                &shards[n..],
-                last_count,
-                work,
-                Some(xor_out),
-                m,
-                &skew_lut[n..],
-            );
+        // work <- FFT(work, m, 0)
+        fft_dit(&mut work, parity_shards, m, &lut::FFT_SKEW[..], None);
+
+        for (shard, work) in parity.iter_mut().zip(work.iter()) {
+            shard[off..end].copy_from_slice(work);
         }
+        off = end;
     }
 
-    // work <- FFT(work, m, 0)
-    fft_dit(&mut work, parity_shards, m, &lut::FFT_SKEW[..], None);
-
-    for (shard, work) in shards[data_shards..].iter_mut().zip(work.iter()) {
-        shard.copy_from_slice(work);
-    }
-
-    drop(work);
     put_work_mem(work_mem);
+}
+
+/// Working set of the 8-bit field transforms which a chunk of columns is sized to,
+/// about the L2 cache.
+const GF8_CHUNK_BUDGET: usize = 256 << 10;
+
+/// The width of the column chunks for `rows` rows of the working set: about
+/// `budget / rows`, a multiple of 64 and at least `MIN_CHUNK`, or the whole shard.
+/// Narrower chunks would leave too few columns per call of the kernels.
+fn chunk_size(shard_size: usize, rows: usize, budget: usize) -> usize {
+    const MIN_CHUNK: usize = 256;
+    let chunk = (budget / rows).max(MIN_CHUNK);
+    (chunk & !63).min(shard_size)
 }
 
 /// Validates shards amounts.
@@ -405,55 +430,74 @@ fn reconstruct_inner(shards: &mut [&mut Vec<u8>], data_shards: usize, shard_size
 
     eval_error_locator(&mut err_locs, m + data_shards);
 
-    let mut work_mem = take_work_mem(shard_size * n);
-    let mut work: Vec<_> = aligned(&mut work_mem, shard_size * n)
-        .chunks_exact_mut(shard_size)
+    let chunk = chunk_size(shard_size, n, GF8_CHUNK_BUDGET);
+    let mut work_mem = take_work_mem(chunk * n);
+    let work_buf = aligned(&mut work_mem, chunk * n);
+    // multipliers of the present and the restored rows
+    let err_mul: Vec<Option<Mul>> = (0..n)
+        .map(|i| match shard_of_row(i) {
+            Some(s) if !empty_shards_mask[s] => Some(prepare(err_locs[i])),
+            Some(_) if needed[i] => Some(prepare(sub_mod(MODULUS, err_locs[i]))),
+            _ => None,
+        })
         .collect();
 
-    // work <- present shards times the error locator, other rows zero. The work buffer
-    // is reused and not zeroed: every row must be written here, the zero mask of the
-    // IFFT and the formal derivative rely on the zero rows.
-    for (i, work) in work.iter_mut().enumerate() {
-        match shard_of_row(i).filter(|&s| !empty_shards_mask[s]) {
-            Some(s) => mul(work, shards[s], &prepare(err_locs[i])),
-            None => work.fill(0),
+    let mut off = 0;
+    while off < shard_size {
+        let end = (off + chunk).min(shard_size);
+        let len = end - off;
+        let mut work: Vec<_> = work_buf[..n * len].chunks_exact_mut(len).collect();
+
+        // work <- present shards times the error locator, other rows zero. The work buffer
+        // is reused and not zeroed: every row must be written here, the zero mask of the
+        // IFFT and the formal derivative rely on the zero rows.
+        for (i, work) in work.iter_mut().enumerate() {
+            match shard_of_row(i).filter(|&s| !empty_shards_mask[s]) {
+                Some(s) => mul(work, &shards[s][off..end], err_mul[i].as_ref().unwrap()),
+                None => work.fill(0),
+            }
         }
-    }
 
-    // work <- IFFT(work, n, 0)
-    ifft_dit_decoder(m + data_shards, &mut work, n, &lut::FFT_SKEW[..], zero);
-
-    // work <- FormalDerivative(work, n)
-    for i in 1..n {
-        let width = ((i ^ (i - 1)) + 1) >> 1;
-        let (output, input) = work.split_at_mut(i);
-        slices_xor(
-            &mut output[i - width..],
-            input.iter_mut().map(|elem| &**elem),
+        // work <- IFFT(work, n, 0)
+        ifft_dit_decoder(
+            m + data_shards,
+            &mut work,
+            n,
+            &lut::FFT_SKEW[..],
+            zero.clone(),
         );
-    }
 
-    // work <- FFT(work, n, 0) truncated to m + dataShards
-    fft_dit(
-        &mut work,
-        m + data_shards,
-        n,
-        &lut::FFT_SKEW[..],
-        Some(&needed),
-    );
-
-    // Reveal erasures
-    //
-    //  Original = -ErrLocator * FFT( Derivative( IFFT( ErrLocator * ReceivedData ) ) )
-    for (i, work) in work.iter().enumerate() {
-        if needed[i] {
-            let s = shard_of_row(i).unwrap();
-            let err_loc = prepare(sub_mod(MODULUS, err_locs[i]));
-            mul(shards[s], work, &err_loc);
+        // work <- FormalDerivative(work, n)
+        for i in 1..n {
+            let width = ((i ^ (i - 1)) + 1) >> 1;
+            let (output, input) = work.split_at_mut(i);
+            slices_xor(
+                &mut output[i - width..],
+                input.iter_mut().map(|elem| &**elem),
+            );
         }
+
+        // work <- FFT(work, n, 0) truncated to m + dataShards
+        fft_dit(
+            &mut work,
+            m + data_shards,
+            n,
+            &lut::FFT_SKEW[..],
+            Some(&needed),
+        );
+
+        // Reveal erasures
+        //
+        //  Original = -ErrLocator * FFT( Derivative( IFFT( ErrLocator * ReceivedData ) ) )
+        for (i, work) in work.iter().enumerate() {
+            if needed[i] {
+                let s = shard_of_row(i).unwrap();
+                mul(&mut shards[s][off..end], work, err_mul[i].as_ref().unwrap());
+            }
+        }
+        off = end;
     }
 
-    drop(work);
     put_work_mem(work_mem);
 }
 
@@ -1344,6 +1388,27 @@ mod tests {
                 codec.reconstruct(&mut shards).unwrap();
                 assert!(shards == encoded, "{data_shards} {parity_shards}");
             }
+        }
+    }
+
+    /// Shards wide enough to be encoded and reconstructed in several chunks of columns,
+    /// the last one narrower, in both fields and with the data in one or several sets
+    /// of the transform size, against Go.
+    #[test]
+    fn column_chunks() {
+        let mut rng = StdRng::seed_from_u64(0);
+        // (data shards, parity shards, shard size, chunk budget of the field)
+        let amounts = [
+            (128, 128, 2 * 1024 + 320, GF8_CHUNK_BUDGET),
+            (100, 28, 3 * 1536 + 64, GF8_CHUNK_BUDGET),
+            (300, 300, 2 * 8192 + 192, gf16::GF16_CHUNK_BUDGET),
+            (1000, 24, 2 * 4096 + 64, gf16::GF16_CHUNK_BUDGET),
+        ];
+        for (data_shards, parity_shards, shard_size, budget) in amounts {
+            // encode and reconstruct have at least this many rows, so smaller chunks
+            let total_shards = data_shards + parity_shards;
+            assert!(chunk_size(shard_size, total_shards, budget) < shard_size);
+            check_amounts(&mut rng, data_shards, parity_shards, shard_size);
         }
     }
 
