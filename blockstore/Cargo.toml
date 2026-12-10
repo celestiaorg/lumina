@@ -15,24 +15,24 @@ keywords = ["bitswap", "blockstore", "ipld", "cid"]
 categories = ["asynchronous", "data-structures"]
 
 [dependencies]
-cid = "0.11.3"
+cid = { workspace = true, features = ["std"] }
 dashmap = "6"
 lru = { version = "0.16", default-features = false, optional = true }
-multihash = "0.19.5"
-thiserror = "2"
+multihash.workspace = true
+thiserror.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-redb = { version = "2", optional = true }
+redb = { workspace = true, optional = true }
 # Upgrading this dependency invalidates existing persistent dbs.
 # Those can be restored by migrating between versions:
 # https://docs.rs/sled/latest/sled/struct.Db.html#examples-1
 sled = { version = "0.34", optional = true }
-tokio = { version = "1", features = ["rt", "sync"], optional = true }
+tokio = { workspace = true, features = ["rt", "sync"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-js-sys = { version = "0.3.69", optional = true }
-rexie = { version = "0.6", optional = true }
-wasm-bindgen = { version = "0.2.92", optional = true }
+js-sys = { workspace = true, optional = true }
+rexie = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
 
 [dev-dependencies]
 rstest = "0.26"
