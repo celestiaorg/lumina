@@ -309,6 +309,7 @@ impl Blob {
     /// This function will return an error if:
     /// - there is not enough shares to reconstruct the blob
     /// - blob doesn't start with the first share
+    /// - the first share is a padding share, i.e. the blob has no data
     /// - shares are from any reserved namespace
     /// - shares for the blob have different namespaces / share version
     ///
@@ -342,6 +343,10 @@ impl Blob {
         let share_version = first_share.info_byte().expect("non parity").version();
         let signer = first_share.signer();
         commitment::validate_blob(share_version, signer.is_some(), blob_len as usize)?;
+        // a sequence of zero length is a padding share, not a blob
+        if blob_len == 0 {
+            bail_validation!("blob has no data");
+        }
 
         let shares_needed = shares_needed_for_blob(blob_len as usize, signer.is_some());
         let mut data = Vec::new();
@@ -1129,6 +1134,23 @@ mod tests {
             Blob::reconstruct(&Vec::<Share>::new()),
             Err(Error::MissingShares)
         ));
+    }
+
+    #[test]
+    fn reconstruct_padding() {
+        let ns = Namespace::new_v0(&[1, 2, 3]).unwrap();
+        // namespace padding has the share version of the blob preceding it
+        for version in [appconsts::SHARE_VERSION_ZERO, appconsts::SHARE_VERSION_ONE] {
+            let mut padding = [0; appconsts::SHARE_SIZE];
+            padding[..NS_SIZE].copy_from_slice(ns.as_bytes());
+            padding[NS_SIZE] = (version << 1) | 1;
+            let padding = Share::from_raw(&padding).unwrap();
+
+            assert!(matches!(
+                Blob::reconstruct([&padding]),
+                Err(Error::Validation(_))
+            ));
+        }
     }
 
     #[test]

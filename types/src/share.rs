@@ -21,10 +21,12 @@ use crate::{Error, Result};
 
 mod info_byte;
 mod proof;
+mod sequence;
 
 pub use celestia_proto::shwap::Share as RawShare;
 pub use info_byte::InfoByte;
 pub use proof::ShareProof;
+pub use sequence::{ShareSequence, ShareSequences};
 
 const SHARE_SEQUENCE_LENGTH_OFFSET: usize = NS_SIZE + appconsts::SHARE_INFO_BYTES;
 const SHARE_SIGNER_OFFSET: usize = SHARE_SEQUENCE_LENGTH_OFFSET + appconsts::SEQUENCE_LEN_BYTES;
