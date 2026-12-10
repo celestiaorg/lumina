@@ -36,14 +36,12 @@ with `WithLeopardGF(true)`.
 The 16-bit field is computed with [reed-solomon-simd](https://crates.io/crates/reed-solomon-simd),
 which picks SSSE3, AVX2 or NEON at runtime when the CPU has them.
 
-The 8-bit field multiplications are written without table lookups so that the compiler
-vectorizes them, which makes the speed depend on the vector instructions enabled at
-compile time:
-
-- x86_64: the default target has only SSE2. Enable AVX2 with `-C target-cpu=x86-64-v3`,
-  or `-C target-cpu=native` for the build machine.
-- wasm32: enable SIMD with `-C target-feature=+simd128`. Without it the
-  multiplications are scalar and more than 10 times slower.
+For the 8-bit field, on x86_64, the field multiplications use AVX2, or GFNI with AVX2, when
+the CPU has them, detected at runtime. Elsewhere, and on x86_64 CPUs without AVX2, they are
+written without table lookups so that the compiler vectorizes them, which makes the speed
+depend on the vector instructions enabled at compile time. On wasm32, enable SIMD with
+`-C target-feature=+simd128`. Without it the multiplications are scalar and more than 10
+times slower.
 
 ## Testing
 
@@ -51,6 +49,12 @@ The tests compare the results with the ones of `klauspost/reedsolomon`, so Go is
 
 ```sh
 cargo test
+```
+
+To test the portable multiplications on a CPU with AVX2, turn the x86_64 ones off:
+
+```sh
+RUSTFLAGS='--cfg leopard_no_simd' cargo test
 ```
 
 The same comparison on arbitrary input can be fuzzed with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz). The Go runtime and the sanitizer keep a lot of memory around, so the default limit of libFuzzer needs to be raised.

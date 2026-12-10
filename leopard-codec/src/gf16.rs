@@ -214,7 +214,7 @@ mod tests {
                 let mut erased = |i: usize| match case {
                     0 => i == 0,
                     1 => i == n - 1,
-                    2 => i % 2 == 0,
+                    2 => i.is_multiple_of(2),
                     _ => random() % 3 == 0,
                 };
                 for i in 0..n {

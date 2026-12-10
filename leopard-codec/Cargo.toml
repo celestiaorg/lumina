@@ -8,7 +8,7 @@ license = "Apache-2.0"
 homepage = "https://celestia.org"
 repository = "https://github.com/celestiaorg/leopard-codec"
 readme = "README.md"
-rust-version = "1.82"
+rust-version = "1.89"
 # crates.io is limited to 5 keywords and 5 categories
 keywords = ["reed-solomon", "erasure", "leopard"]
 # Must be one of <https://crates.io/category_slugs>
@@ -51,3 +51,7 @@ members = ["go-leopard"]
 
 [profile.test]
 opt-level = 3
+
+[lints.rust]
+# `--cfg leopard_no_simd` turns the SIMD kernels off, to test the scalar ones.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leopard_no_simd)"] }
