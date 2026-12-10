@@ -6,15 +6,19 @@ An IPLD blockstore capable of holding arbitrary data indexed by CID.
 use blockstore::{Blockstore, InMemoryBlockstore};
 use blockstore::block::{Block, CidError};
 use cid::Cid;
-use multihash_codetable::{Code, MultihashDigest};
+use multihash::Multihash;
+use sha2::{Digest, Sha256};
 
 const RAW_CODEC: u64 = 0x55;
+const SHA2_256_CODE: u64 = 0x12;
 
 struct RawBlock(Vec<u8>);
 
 impl Block<64> for RawBlock {
     fn cid(&self) -> Result<Cid, CidError> {
-        let hash = Code::Sha2_256.digest(&self.0);
+        let digest = Sha256::digest(&self.0);
+        let hash = Multihash::wrap(SHA2_256_CODE, &digest)
+            .map_err(|_| CidError::InvalidMultihashLength(digest.len()))?;
         Ok(Cid::new_v1(RAW_CODEC, hash))
     }
 
