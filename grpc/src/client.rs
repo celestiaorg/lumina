@@ -112,28 +112,21 @@ impl BroadcastTxCodec {
     }
 }
 
+type BroadcastTxProstCodec =
+    tonic::codec::ProstCodec<SharedBroadcastTxRequest, BroadcastTxResponse>;
+
 impl tonic::codec::Codec for BroadcastTxCodec {
     type Encode = SharedBroadcastTxRequest;
     type Decode = BroadcastTxResponse;
-    type Encoder = <tonic::codec::ProstCodec<
-        SharedBroadcastTxRequest,
-        BroadcastTxResponse,
-    > as tonic::codec::Codec>::Encoder;
-    type Decoder = <tonic::codec::ProstCodec<
-        SharedBroadcastTxRequest,
-        BroadcastTxResponse,
-    > as tonic::codec::Codec>::Decoder;
+    type Encoder = <BroadcastTxProstCodec as tonic::codec::Codec>::Encoder;
+    type Decoder = <BroadcastTxProstCodec as tonic::codec::Codec>::Decoder;
 
     fn encoder(&mut self) -> Self::Encoder {
-        tonic::codec::ProstCodec::<SharedBroadcastTxRequest, BroadcastTxResponse>::raw_encoder(
-            self.buffer_settings,
-        )
+        BroadcastTxProstCodec::raw_encoder(self.buffer_settings)
     }
 
     fn decoder(&mut self) -> Self::Decoder {
-        tonic::codec::ProstCodec::<SharedBroadcastTxRequest, BroadcastTxResponse>::raw_decoder(
-            tonic::codec::BufferSettings::default(),
-        )
+        BroadcastTxProstCodec::raw_decoder(tonic::codec::BufferSettings::default())
     }
 }
 
@@ -886,7 +879,12 @@ impl GrpcClient {
             memo: cfg.memo.clone().unwrap_or_default(),
             ..RawTxBody::default()
         };
-        let mut blobs: Vec<_> = blobs.into_iter().map(Into::into).collect();
+        // `tx` is filled in after signing, on every attempt.
+        let mut blob_tx = RawBlobTx {
+            tx: Vec::new(),
+            blobs: blobs.into_iter().map(Into::into).collect(),
+            type_id: BLOB_TX_TYPE_ID.to_string(),
+        };
 
         // in case parallel submission failed because of the sequence mismatch,
         // we update the account, resign and broadcast transaction
@@ -922,18 +920,10 @@ impl GrpcClient {
             )
             .await?;
 
-            // Move the blobs in and out of the message instead of cloning them, so only
-            // the encoding below copies the blob data.
-            let mut raw_blob_tx = RawBlobTx {
-                tx: tx.encode_to_vec(),
-                blobs: std::mem::take(&mut blobs),
-                type_id: BLOB_TX_TYPE_ID.to_string(),
-            };
-            let blob_tx = raw_blob_tx.encode_to_vec();
-            blobs = std::mem::take(&mut raw_blob_tx.blobs);
+            blob_tx.tx = tx.encode_to_vec();
 
             let res = self
-                .broadcast_tx_with_account(blob_tx, &cfg, &mut account, context)
+                .broadcast_tx_with_account(blob_tx.encode_to_vec(), &cfg, &mut account, context)
                 .await;
 
             if let Some(new_sequence) = res.as_ref().err().and_then(extract_sequence_on_mismatch) {
