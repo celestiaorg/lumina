@@ -15,7 +15,6 @@ keywords = ["reed-solomon", "erasure", "leopard"]
 categories = ["encoding"]
 
 [dependencies]
-bytes = { version = "1", default-features = false }
 reed-solomon-simd = { version = "3.1", default-features = false }
 thiserror = { version = "2", default-features = false }
 
