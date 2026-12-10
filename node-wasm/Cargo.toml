@@ -37,7 +37,7 @@ console_error_panic_hook = "0.1.7"
 enum-as-inner = "0.6"
 futures.workspace = true
 gloo-timers.workspace = true
-instant = "0.1"
+instant = "0.1.4"
 js-sys.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
