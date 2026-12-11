@@ -70,8 +70,7 @@ k256 = "0.13"
 libp2p = "0.57"
 libp2p-identity = "0.3.0"
 libp2p-websocket-websys = "0.6.0"
-# TODO: switch back to crates.io once a release has `verify_range_completeness`
-nmt-rs = { git = "https://github.com/Sovereign-Labs/nmt-rs", rev = "4fe8764721db357ecde927405cd9263e62bbe4b4" }
+nmt-rs = "0.2.7"
 pin-project = "1.1.5"
 prost = "0.13.3"
 prost-build = "0.13.3"
