@@ -1,0 +1,60 @@
+[package]
+name = "blockstore"
+version = "0.8.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "An IPLD blockstore capable of holding arbitrary data indexed by CID"
+authors = ["Eiger <hello@eiger.co>"]
+homepage = "https://www.celestia.org"
+repository = "https://github.com/celestiaorg/lumina"
+readme = "README.md"
+rust-version = "1.85"
+# crates.io is limited to 5 keywords and 5 categories
+keywords = ["bitswap", "blockstore", "ipld", "cid"]
+# Must be one of <https://crates.io/category_slugs>
+categories = ["asynchronous", "data-structures"]
+
+[dependencies]
+cid = { workspace = true, features = ["std"] }
+dashmap = "6"
+lru = { version = "0.16", default-features = false, optional = true }
+multihash.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+redb = { workspace = true, optional = true }
+# Upgrading this dependency invalidates existing persistent dbs.
+# Those can be restored by migrating between versions:
+# https://docs.rs/sled/latest/sled/struct.Db.html#examples-1
+sled = { version = "0.34", optional = true }
+tokio = { workspace = true, features = ["rt", "sync"], optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = { workspace = true, optional = true }
+rexie = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+
+[dev-dependencies]
+rstest = "0.26"
+tokio = { version = "1", features = ["macros", "rt", "time"] }
+tempfile = "3"
+
+# doc-tests
+sha2.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "0.3.51"
+
+[features]
+indexeddb = ["dep:js-sys", "dep:rexie", "dep:wasm-bindgen"]
+lru = ["dep:lru"]
+redb = ["dep:redb", "dep:tokio"]
+sled = ["dep:sled", "dep:tokio"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]
+
+[package.metadata.cargo-udeps.ignore]
+development = ["sha2"]
