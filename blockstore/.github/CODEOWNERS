@@ -1,0 +1,6 @@
+# CODEOWNERS: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+# Code owners are automatically requested for review on every pull request.
+# The protocol team's review assignment settings control how many team
+# members are requested. Keep this list in sync with celestiaorg/lumina.
+
+* @celestiaorg/protocol @citizen-stig @mcrakhman
