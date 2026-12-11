@@ -10,6 +10,8 @@ use tokio::sync::oneshot;
 mod counter;
 #[cfg(target_arch = "wasm32")]
 mod dns;
+#[cfg(any(target_arch = "wasm32", test))]
+mod forge;
 mod fused_reusable_future;
 #[cfg(target_arch = "wasm32")]
 mod lock;
