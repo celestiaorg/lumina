@@ -41,7 +41,7 @@ pub use self::namespaced_merkle_tree::{MerkleHash, NamespacedSha2Hasher, Nmt, Nm
 
 use crate::{Error, Result};
 
-pub use nmt_rs::NamespaceMerkleHasher;
+pub use nmt_rs::{NamespaceMerkleHasher, RangeCompleteness};
 
 /// Namespace version size in bytes.
 pub const NS_VER_SIZE: usize = 1;
