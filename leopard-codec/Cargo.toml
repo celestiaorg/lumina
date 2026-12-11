@@ -1,0 +1,25 @@
+[package]
+name = "leopard-codec"
+version = "0.3.0"
+edition = "2021"
+authors = ["Celestia"]
+description = "Implementation of Reed-Solomon codes using leopard algorithm"
+license = "Apache-2.0"
+homepage = "https://celestia.org"
+repository = "https://github.com/celestiaorg/lumina"
+readme = "README.md"
+rust-version = "1.85"
+# crates.io is limited to 5 keywords and 5 categories
+keywords = ["reed-solomon", "erasure", "leopard"]
+# Must be one of <https://crates.io/category_slugs>
+categories = ["encoding"]
+
+[dependencies]
+bytes.workspace = true
+thiserror = { version = "2.0.3", default-features = false }
+
+[dev-dependencies]
+go-leopard = { path = "go-leopard" }
+proptest = "1"
+rand = "0.9"
+test-strategy = "0.4"

@@ -149,3 +149,55 @@ jobs:
       with:
         name: types-fuzz-${{ matrix.target }}-artifacts
         path: types/fuzz/artifacts/${{ matrix.target }}
+
+  # Differential fuzzing against the Go implementation (klauspost/reedsolomon's leopard codec).
+  leopard-codec:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+    - name: Setup toolchain
+      uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+      with:
+        toolchain: nightly
+        cache-key: fuzz-leopard-codec
+        cache-workspaces: leopard-codec/fuzz
+        rustflags: ""
+
+    - name: Install cargo-fuzz
+      uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+      with:
+        tool: cargo-fuzz
+
+    - name: Setup Go toolchain
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      with:
+        go-version-file: leopard-codec/go-leopard/go/go.mod
+        cache-dependency-path: leopard-codec/go-leopard/go/go.sum
+
+    - name: Restore corpus
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: leopard-codec/fuzz/corpus/differential
+        key: leopard-codec-fuzz-corpus-differential-${{ github.run_id }}
+        restore-keys: leopard-codec-fuzz-corpus-differential-
+
+    # See the rsema1d job's Fuzz step.
+    - name: Fuzz
+      run: |
+        cargo fuzz run --fuzz-dir leopard-codec/fuzz --target "$(rustc -vV | sed -n 's/^host: //p')" -s address differential -- -max_total_time=${{ inputs.max_total_time || 300 }} -rss_limit_mb=4096
+
+    - name: Save corpus
+      if: always()
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: leopard-codec/fuzz/corpus/differential
+        key: leopard-codec-fuzz-corpus-differential-${{ github.run_id }}
+
+    - name: Upload crashes
+      if: failure()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: leopard-codec-fuzz-differential-artifacts
+        path: leopard-codec/fuzz/artifacts/differential
