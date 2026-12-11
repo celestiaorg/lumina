@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1](https://github.com/celestiaorg/leopard-codec/compare/leopard-codec-v0.4.0...leopard-codec-v0.4.1) - 2026-12-11
+
+### Other
+
+- request reviews from Vlad and Nina and align code owners with lumina ([#49](https://github.com/celestiaorg/leopard-codec/pull/49))
+
 ## [0.4.0](https://github.com/celestiaorg/leopard-codec/compare/leopard-codec-v0.3.0...leopard-codec-v0.4.0) - 2026-12-10
 
 ### Fixed
