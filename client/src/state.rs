@@ -517,7 +517,7 @@ mod tests {
     use crate::Error;
     use crate::test_utils::{
         ensure_serializable_deserializable, new_client, new_read_only_client, new_rpc_only_client,
-        node0_address, validator_address,
+        node0_address, validator_address, wait_for_tx_state,
     };
 
     #[async_test]
@@ -527,11 +527,12 @@ mod tests {
         let random_key = SigningKey::random(&mut rand::rngs::OsRng);
         let random_acc = random_key.verifying_key().into();
 
-        client
+        let tx = client
             .state()
             .transfer(&random_acc, 123, TxConfig::default())
             .await
             .unwrap();
+        wait_for_tx_state(&client, tx.height).await;
 
         assert_eq!(
             client
@@ -559,11 +560,12 @@ mod tests {
         let client_addr = client.address().unwrap();
 
         // Test delegation
-        client
+        let tx = client
             .state()
             .delegate(&validator_addr, 100, TxConfig::default())
             .await
             .unwrap();
+        wait_for_tx_state(&client, tx.height).await;
 
         let del = client
             .state()
@@ -583,6 +585,7 @@ mod tests {
             .await
             .unwrap()
             .height;
+        wait_for_tx_state(&client, unbond_tx_height).await;
 
         let unbond = client
             .state()
@@ -612,11 +615,12 @@ mod tests {
         assert_eq!(del.response.delegation.shares, 90.into());
 
         // Test partial cancel unbonding
-        client
+        let tx = client
             .state()
             .cancel_unbonding_delegation(&validator_addr, 3, unbond_tx_height, TxConfig::default())
             .await
             .unwrap();
+        wait_for_tx_state(&client, tx.height).await;
 
         let unbond = client
             .state()
@@ -646,11 +650,12 @@ mod tests {
         assert_eq!(del.response.delegation.shares, 93.into());
 
         // Test fully cancel unbonding
-        client
+        let tx = client
             .state()
             .cancel_unbonding_delegation(&validator_addr, 7, unbond_tx_height, TxConfig::default())
             .await
             .unwrap();
+        wait_for_tx_state(&client, tx.height).await;
 
         let err = client
             .state()

@@ -2,6 +2,15 @@ name: Local celestia devnet
 runs:
   using: "composite"
   steps:
+    # Host ports 36658 and 46658 are in the kernel's ephemeral port range, so
+    # an outgoing connection can take one of them before docker binds it.
+    # Reserving them keeps the kernel from handing them out.
+    - name: Reserve devnet host ports
+      shell: bash
+      run: |
+        ports="$(grep -v '^\s*#' ci/docker-compose.yml | grep -oE '127\.0\.0\.1:[0-9]+:' | cut -d: -f2 | sort -un | paste -sd,)"
+        sudo sysctl -w net.ipv4.ip_local_reserved_ports="$ports"
+
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 

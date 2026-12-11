@@ -77,6 +77,19 @@ pub(crate) async fn new_client() -> Client {
         .unwrap()
 }
 
+/// Waits until state queries reflect a transaction included at `tx_height`.
+///
+/// A transaction is confirmed before the app commits its block, so a query
+/// right after confirmation can still see the previous state. The next block
+/// exists only after the app has committed the transaction's block.
+pub(crate) async fn wait_for_tx_state(client: &Client, tx_height: u64) {
+    client
+        .header()
+        .wait_for_height(tx_height + 1)
+        .await
+        .unwrap();
+}
+
 pub(crate) fn validator_address() -> ValAddress {
     let s = include_str!("../../ci/credentials/validator-0.valaddr");
     s.trim().parse().expect("invalid validator address")
