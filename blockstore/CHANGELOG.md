@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1](https://github.com/celestiaorg/blockstore/compare/v0.8.0...v0.8.1) - 2026-12-12
+
+### Other
+
+- use GITHUB_TOKEN and trusted publishing for release-plz ([#46](https://github.com/celestiaorg/blockstore/pull/46))
+- request reviews from Vlad and Nina and align code owners with lumina ([#45](https://github.com/celestiaorg/blockstore/pull/45))
+- Nikolai/GitHub sec updates ([#44](https://github.com/celestiaorg/blockstore/pull/44))
+- *(deps)* bump lru from 0.16.1 to 0.16.3 in the cargo group across 1 directory ([#39](https://github.com/celestiaorg/blockstore/pull/39))
+- update cargo home page and repo ([#42](https://github.com/celestiaorg/blockstore/pull/42))
+- trim unused dependency features, fix minimal-versions ([#43](https://github.com/celestiaorg/blockstore/pull/43))
+
 ## [0.8.0](https://github.com/eigerco/blockstore/compare/v0.7.1...v0.8.0) - 2025-09-18
 
 ### Added
