@@ -190,6 +190,10 @@ impl NamespaceProof {
     /// which are not ordered like that, so this has to be checked before verifying
     /// the proof.
     fn ensure_nodes_ordered(&self, leaf: &NamespacedHash) -> Result<(), RangeProofError> {
+        // Keep the same limit on all targets: nmt-rs rounds up to a power of two in usize.
+        if self.end_idx().checked_next_power_of_two().is_none() {
+            return Err(RangeProofError::TreeTooLarge);
+        }
         let siblings = self.siblings();
         // the first `popcount(start_idx)` siblings are to the left of the proven range
         let num_left = self.start_idx().count_ones() as usize;
@@ -352,6 +356,29 @@ mod tests {
         .into();
 
         proof.verify_range(&root, &[b"leaf"], *ns).unwrap_err();
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn range_completeness_rejects_oversized_tree() {
+        let ns = Namespace::new_v0(&[7]).unwrap();
+        let root = NamespacedHash::with_min_and_max_ns(*ns, *ns);
+        let start = 1 << 31;
+        let proof: NamespaceProof = NmtNamespaceProof::PresenceProof {
+            proof: NmtProof {
+                siblings: vec![root.clone()],
+                range: start..start + 1,
+            },
+            ignore_max_ns: true,
+        }
+        .into();
+
+        assert_eq!(
+            proof
+                .verify_range_completeness(&root, &[b"leaf"], *ns)
+                .unwrap_err(),
+            RangeProofError::TreeTooLarge
+        );
     }
 
     #[test]

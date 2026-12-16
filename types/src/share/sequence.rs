@@ -1,8 +1,6 @@
 use std::iter::{Enumerate, Peekable};
 use std::ops::Range;
 
-use crate::blob::shares_needed_for_blob;
-use crate::consts::appconsts;
 use crate::{Error, Result, Share};
 
 /// A sequence of shares, i.e. all the shares of a single blob or a padding share.
@@ -95,25 +93,12 @@ where
     }
 
     fn sequence(&mut self, start: usize, first: &'a Share) -> Result<ShareSequence<'a>> {
-        let len = first
-            .sequence_length()
-            .ok_or(Error::ExpectedShareWithSequenceStart)?;
-        let version = first.info_byte().expect("non parity").version();
-        // the layout of the first share is known only for those
-        if !matches!(
-            version,
-            appconsts::SHARE_VERSION_ZERO
-                | appconsts::SHARE_VERSION_ONE
-                | appconsts::SHARE_VERSION_TWO
-        ) {
-            return Err(Error::UnsupportedShareVersion(version));
-        }
-
-        let shares_needed = shares_needed_for_blob(len as usize, first.signer().is_some());
+        let metadata = first.sequence_metadata()?;
+        let version = metadata.version;
         let mut shares = vec![first];
         let mut end = start + 1;
 
-        for _ in 1..shares_needed {
+        for _ in 1..metadata.shares_needed() {
             // reserved shares are not skipped, so that the sequence stays contiguous
             let &(idx, share) = self.shares.peek().ok_or(Error::MissingShares)?;
             if share.sequence_length().is_some() {
@@ -171,6 +156,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::consts::appconsts;
     use crate::nmt::{NS_SIZE, Namespace};
     use crate::test_utils::random_bytes;
     use crate::{Blob, ExtendedDataSquare};

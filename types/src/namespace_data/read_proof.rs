@@ -3,12 +3,14 @@ use std::ops::Range;
 use serde::{Deserialize, Serialize};
 
 use crate::blob::shares_needed_for_blob;
-use crate::consts::appconsts;
 use crate::namespace_data::NamespaceData;
 use crate::nmt::{EMPTY_LEAVES, Namespace, NamespaceProof};
 use crate::row_namespace_data::RowNamespaceData;
+use crate::share::SequenceMetadata;
 use crate::state::AccAddress;
-use crate::{DataAvailabilityHeader, Error, Result, Share, ShareSequence, bail_verification};
+use crate::{
+    DataAvailabilityHeader, Error, Result, Share, ShareSequence, ValidateBasic, bail_verification,
+};
 
 /// A proof of all the sequences of a [`Namespace`] in a block, which reveals only
 /// the first shares of each of them.
@@ -32,8 +34,8 @@ use crate::{DataAvailabilityHeader, Error, Result, Share, ShareSequence, bail_ve
 ///   sequence occupies is computed from the length in its first share. That the
 ///   shares right after it start the next sequence is guaranteed by the validators
 ///   of the network, which reject blocks built in any other way, not by this proof.
-/// - That the [`DataAvailabilityHeader`] belongs to the block. Its hash has to be
-///   compared with the data hash of a header which is trusted.
+/// - That the [`DataAvailabilityHeader`] belongs to the block. Verification checks
+///   its shape, but the caller must compare its hash with a trusted header's data hash.
 /// - Commitments of the blobs, as they need all the shares of a blob.
 ///
 /// Anyone can publish blobs in any namespace, so the caller has to decide which of
@@ -62,9 +64,7 @@ struct RowRangeProof {
 pub struct ProvenSequence<'a> {
     range: Range<u64>,
     shares: Vec<&'a Share>,
-    share_version: u8,
-    signer: Option<AccAddress>,
-    sequence_length: u32,
+    metadata: SequenceMetadata,
 }
 
 impl<'a> ProvenSequence<'a> {
@@ -81,29 +81,29 @@ impl<'a> ProvenSequence<'a> {
 
     /// Returns true if the sequence is a padding share.
     pub fn is_padding(&self) -> bool {
-        self.sequence_length == 0
+        self.metadata.length == 0
     }
 
     /// Share version of the sequence.
     pub fn share_version(&self) -> u8 {
-        self.share_version
+        self.metadata.version
     }
 
     /// Signer of the blob, if its share version has one.
     pub fn signer(&self) -> Option<AccAddress> {
-        self.signer
+        self.metadata.signer
     }
 
     /// Length of the data of the sequence in bytes.
     pub fn sequence_length(&self) -> u32 {
-        self.sequence_length
+        self.metadata.length
     }
 
     /// The proven data of the sequence, a chunk for each of the proven shares.
     ///
     /// This is the beginning of the data, or all of it if all the shares were proven.
     pub fn data(&self) -> impl Iterator<Item = &'a [u8]> {
-        let mut left = self.sequence_length as usize;
+        let mut left = self.metadata.length as usize;
         self.shares.iter().map(move |&share| {
             let payload = share.payload().unwrap_or_default();
             let chunk = &payload[..payload.len().min(left)];
@@ -138,6 +138,10 @@ impl NamespaceReadProof {
         }
 
         let rows = data.rows();
+        let width = dah.row_roots().len() / 2;
+        if rows.iter().any(|row| row.proof.end_idx() as usize > width) {
+            bail_verification!("namespace proof extends beyond the original row");
+        }
         let mut sequences = Vec::new();
         // the last share of the namespace and if it is proven with its sequence
         let mut last_share = None;
@@ -157,14 +161,15 @@ impl NamespaceReadProof {
         }
 
         let end = match (last_share, rows) {
-            (Some((_, true)), _) => None,
-            (Some((last, false)), _) => prove_shares(rows, last..last + 1, namespace)?.pop(),
+            (Some((last, false)), [.., row]) if (row.proof.end_idx() as usize) < width => {
+                prove_shares(rows, last..last + 1, namespace)?.pop()
+            }
             // the only row which could have the namespace proves it doesn't
             (None, [row]) => Some(RowRangeProof {
                 shares: Vec::new(),
                 proof: row.proof.clone(),
             }),
-            (None, _) => None,
+            _ => None,
         };
 
         let proof = NamespaceReadProof { sequences, end };
@@ -226,6 +231,7 @@ impl NamespaceReadProof {
             return Err(Error::UnexpectedReservedNamespace);
         }
 
+        dah.validate_basic()?;
         // rows of the original data square are the first half of all the rows
         let width = (dah.row_roots().len() / 2) as u64;
         // all the rows which can have the shares of the namespace
@@ -259,6 +265,9 @@ impl NamespaceReadProof {
             if !end.shares.is_empty() || !end.proof.is_of_absence() {
                 bail_verification!("proof without sequences needs a proof of absence");
             }
+            if u64::from(end.proof.start_idx()) >= width {
+                bail_verification!("absence witness outside the original row");
+            }
             end.proof
                 .verify_complete_namespace(root, EMPTY_LEAVES, *namespace)
                 .map_err(Error::RangeProofError)?;
@@ -275,7 +284,7 @@ impl NamespaceReadProof {
         // Where the next sequence starts. Before the first range is verified it is
         // not known yet, and after that it only depends on the verified shares.
         let mut next = None;
-        // where the last verified range ends and if the row has more of the namespace after it
+        // End of the last verified range and whether it is complete on the right.
         let mut last_range = (0, false);
 
         for ranges in &self.sequences {
@@ -324,31 +333,13 @@ impl NamespaceReadProof {
             let (Some(start), Some(&first)) = (sequence_start, shares.first()) else {
                 bail_verification!("sequence without shares");
             };
-            let sequence_length = first
-                .sequence_length()
-                .ok_or(Error::ExpectedShareWithSequenceStart)?;
-            let share_version = first
-                .info_byte()
-                .ok_or(Error::ExpectedShareWithSequenceStart)?
-                .version();
-            // the layout of the first share is known only for those
-            if !matches!(
-                share_version,
-                appconsts::SHARE_VERSION_ZERO
-                    | appconsts::SHARE_VERSION_ONE
-                    | appconsts::SHARE_VERSION_TWO
-            ) {
-                return Err(Error::UnsupportedShareVersion(share_version));
-            }
-            let signer = first.signer();
-
-            // sequences have no end marker, their length in shares comes from the first share
-            let shares_needed =
-                shares_needed_for_blob(sequence_length as usize, signer.is_some()) as u64;
+            let metadata = first.sequence_metadata()?;
+            let shares_needed = metadata.shares_needed() as u64;
             if shares.len() as u64 > shares_needed {
                 bail_verification!(
-                    "proof has ({}) shares, sequence of ({sequence_length}) bytes occupies ({shares_needed})",
+                    "proof has ({}) shares, sequence of ({}) bytes occupies ({shares_needed})",
                     shares.len(),
+                    metadata.length,
                 );
             }
             for share in &shares[1..] {
@@ -356,9 +347,10 @@ impl NamespaceReadProof {
                     return Err(Error::UnexpectedSequenceStart);
                 }
                 let version = share.info_byte().map(|info_byte| info_byte.version());
-                if version != Some(share_version) {
+                if version != Some(metadata.version) {
                     return Err(Error::BlobSharesMetadataMismatch(format!(
-                        "expected share version ({share_version}) got ({version:?})"
+                        "expected share version ({}) got ({version:?})",
+                        metadata.version
                     )));
                 }
             }
@@ -371,9 +363,7 @@ impl NamespaceReadProof {
             sequences.push(ProvenSequence {
                 range: first_row_start + start..first_row_start + end,
                 shares,
-                share_version,
-                signer,
-                sequence_length,
+                metadata,
             });
             next = Some(end);
         }
@@ -455,6 +445,7 @@ fn prove_shares(
 mod tests {
     use super::*;
     use crate::ExtendedDataSquare;
+    use crate::consts::appconsts;
     use crate::namespace_data::NamespaceDataId;
     use crate::nmt::NS_SIZE;
     use crate::test_utils::random_bytes;
@@ -544,7 +535,7 @@ mod tests {
         Namespace::const_v0([id; 10])
     }
 
-    /// Namespace 2 starts in the middle of the first row and ends in the beginning of the third.
+    /// Namespace 2 spans three rows. With a one-share last blob the square is
     ///
     /// ```text
     /// | 1 1 a a |
@@ -552,7 +543,7 @@ mod tests {
     /// | c 3 3 t |
     /// | t t t t |
     /// ```
-    fn square() -> Square {
+    fn square_with_last_blob(last_blob_shares: usize) -> Square {
         Square::new(
             4,
             &[
@@ -560,22 +551,7 @@ mod tests {
                 Blob(ns(2), 3, false),
                 Padding(ns(2)),
                 Blob(ns(2), 2, true),
-                Blob(ns(2), 1, true),
-                Blob(ns(3), 2, false),
-            ],
-        )
-    }
-
-    /// Like [`square`], but the last blob of the namespace 2 has two shares.
-    fn square_with_longer_last_blob() -> Square {
-        Square::new(
-            4,
-            &[
-                Blob(ns(1), 2, false),
-                Blob(ns(2), 3, false),
-                Padding(ns(2)),
-                Blob(ns(2), 2, true),
-                Blob(ns(2), 2, true),
+                Blob(ns(2), last_blob_shares, true),
                 Blob(ns(3), 2, false),
             ],
         )
@@ -602,7 +578,7 @@ mod tests {
 
     #[test]
     fn all_shares_proven() {
-        let square = square();
+        let square = square_with_last_blob(1);
         let proof = square.proof(ns(2), usize::MAX);
         // last share of the namespace is proven with the last sequence
         assert!(proof.end.is_none());
@@ -623,7 +599,7 @@ mod tests {
 
     #[test]
     fn first_shares_proven() {
-        let square = square_with_longer_last_blob();
+        let square = square_with_last_blob(2);
         let proof = square.proof(ns(2), 0);
         assert!(proof.end.is_some());
 
@@ -645,7 +621,7 @@ mod tests {
 
     #[test]
     fn data_read_is_proven() {
-        let square = square_with_longer_last_blob();
+        let square = square_with_last_blob(2);
         let blobs = square.blobs(ns(2));
         let data = square.namespace_data(ns(2));
 
@@ -671,7 +647,7 @@ mod tests {
 
     #[test]
     fn each_sequence_proven_differently() {
-        let square = square_with_longer_last_blob();
+        let square = square_with_last_blob(2);
         let data = square.namespace_data(ns(2));
         let mut read = [usize::MAX, 0, 1, usize::MAX].into_iter();
 
@@ -715,11 +691,8 @@ mod tests {
                 Blob(ns(3), 2, false),
             ],
         );
-        let mut proof = square.proof(ns(2), 0);
-        proof.verify(ns(2), &square.dah).unwrap();
-
-        // the next row can't have the namespace, so the proof of the last share is not needed
-        proof.end = None;
+        let proof = square.proof(ns(2), 0);
+        assert!(proof.end.is_none());
         let sequences = proof.verify(ns(2), &square.dah).unwrap();
         assert_eq!(sequences.len(), 1);
         assert_eq!(sequences[0].range(), 1..4);
@@ -755,7 +728,7 @@ mod tests {
 
     #[test]
     fn namespace_without_shares() {
-        let square = square();
+        let square = square_with_last_blob(1);
         // third row is the only one which could have it
         let between = Namespace::const_v0([2, 2, 2, 2, 2, 2, 2, 2, 2, 3]);
         assert!(ns(2) < between && between < ns(3));
@@ -776,8 +749,43 @@ mod tests {
     }
 
     #[test]
+    fn empty_proof_rejects_repartitioned_roots() {
+        let square = square_with_last_blob(1);
+        let dah = &square.dah;
+        let roots = dah
+            .row_roots()
+            .iter()
+            .chain(dah.column_roots())
+            .cloned()
+            .collect();
+        let malformed = DataAvailabilityHeader::new_unchecked(vec![], roots);
+        assert_eq!(malformed.hash(), dah.hash());
+
+        let empty = NamespaceReadProof {
+            sequences: vec![],
+            end: None,
+        };
+        assert!(matches!(
+            empty.verify(ns(2), &malformed),
+            Err(Error::Validation(_))
+        ));
+    }
+
+    #[test]
+    fn absence_witness_outside_row() {
+        let square = Square::new(2, &[Blob(ns(1), 1, false), Blob(ns(3), 1, false)]);
+        let mut proof = square.proof(ns(2), 0);
+        let end = &mut proof.end.as_mut().unwrap().proof;
+        let nmt_rs::NamespaceProof::AbsenceProof { proof: inner, .. } = &mut **end else {
+            panic!("expected an absence proof");
+        };
+        inner.range = 2..3;
+        assert_err(&proof, ns(2), &square.dah, "absence witness outside");
+    }
+
+    #[test]
     fn namespace_not_in_any_row() {
-        let square = square();
+        let square = square_with_last_blob(1);
         let before = Namespace::const_v0([0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
         assert!(!before.is_reserved() && before < ns(1));
 
@@ -801,7 +809,7 @@ mod tests {
 
     #[test]
     fn reserved_namespace() {
-        let square = square();
+        let square = square_with_last_blob(1);
         let proof = square.proof(ns(2), 0);
 
         for ns in [
@@ -819,20 +827,20 @@ mod tests {
 
     #[test]
     fn other_namespace_or_block() {
-        let square = square();
+        let square = square_with_last_blob(1);
         let proof = square.proof(ns(2), 0);
 
         proof.verify(ns(1), &square.dah).unwrap_err();
         proof.verify(ns(3), &square.dah).unwrap_err();
         proof
-            .verify(ns(2), &square_with_longer_last_blob().dah)
+            .verify(ns(2), &square_with_last_blob(2).dah)
             .unwrap_err();
     }
 
     #[test]
     fn missing_sequence() {
         for read in [0, usize::MAX] {
-            let square = square_with_longer_last_blob();
+            let square = square_with_last_blob(2);
             let proof = square.proof(ns(2), read);
 
             for missing in 0..proof.sequences.len() {
@@ -892,7 +900,7 @@ mod tests {
 
     #[test]
     fn missing_proof_of_last_share() {
-        let square = square_with_longer_last_blob();
+        let square = square_with_last_blob(2);
         let mut proof = square.proof(ns(2), 0);
 
         proof.end = None;
@@ -901,7 +909,7 @@ mod tests {
 
     #[test]
     fn proof_of_other_share_as_last() {
-        let square = square_with_longer_last_blob();
+        let square = square_with_last_blob(2);
         let data = square.namespace_data(ns(2));
         let mut proof = square.proof(ns(2), 0);
 
@@ -917,7 +925,7 @@ mod tests {
     #[test]
     fn reordered_or_repeated_sequences() {
         for read in [0, usize::MAX] {
-            let square = square_with_longer_last_blob();
+            let square = square_with_last_blob(2);
             let proof = square.proof(ns(2), read);
 
             let mut swapped = proof.clone();
@@ -939,7 +947,7 @@ mod tests {
 
     #[test]
     fn proof_not_from_first_share() {
-        let square = square();
+        let square = square_with_last_blob(1);
         let data = square.namespace_data(ns(2));
         let mut proof = square.proof(ns(2), usize::MAX);
 
@@ -954,7 +962,7 @@ mod tests {
 
     #[test]
     fn tampered_shares() {
-        let square = square_with_longer_last_blob();
+        let square = square_with_last_blob(2);
         let proof = square.proof(ns(2), usize::MAX);
         let signed = &proof.sequences[2][0].shares[0];
         assert_eq!(signed.signer(), Some(SIGNER.into()));
@@ -979,7 +987,7 @@ mod tests {
 
     #[test]
     fn malformed_ranges() {
-        let square = square();
+        let square = square_with_last_blob(1);
         let data = square.namespace_data(ns(2));
         let proof = square.proof(ns(2), usize::MAX);
 
@@ -1064,7 +1072,7 @@ mod tests {
 
     #[test]
     fn serde_roundtrip() {
-        let square = square_with_longer_last_blob();
+        let square = square_with_last_blob(2);
         let proof = square.proof(ns(2), 500);
 
         let json = serde_json::to_string(&proof).unwrap();
