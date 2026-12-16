@@ -39,7 +39,9 @@ use crate::{
 /// - Commitments of the blobs, as they need all the shares of a blob.
 ///
 /// Anyone can publish blobs in any namespace, so the caller has to decide which of
-/// the proven sequences are of interest, e.g. by their signer.
+/// the proven sequences are of interest, e.g. by their signer. That includes blobs
+/// of share version 2, which hold a Fibre commitment instead of the data, see
+/// [`ProvenSequence::share_version`].
 ///
 /// A sequence with a share version unknown to this library makes the verification
 /// fail, because the amount of shares it occupies is not known.
@@ -90,6 +92,9 @@ impl<'a> ProvenSequence<'a> {
     }
 
     /// Signer of the blob, if its share version has one.
+    ///
+    /// A padding share of such a share version has one too, but nobody signed it,
+    /// see [`ProvenSequence::is_padding`].
     pub fn signer(&self) -> Option<AccAddress> {
         self.metadata.signer
     }
