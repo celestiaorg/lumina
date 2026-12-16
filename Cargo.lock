@@ -613,7 +613,7 @@ dependencies = [
 
 [[package]]
 name = "blockstore"
-version = "0.8.0"
+version = "1.5.0"
 dependencies = [
  "cid",
  "dashmap",

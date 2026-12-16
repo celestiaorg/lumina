@@ -1,7 +1,7 @@
 use cid::CidGeneric;
 use dashmap::DashMap;
 
-use crate::{convert_cid, Blockstore, Result};
+use crate::{Blockstore, Result, convert_cid};
 
 /// Simple in-memory blockstore implementation.
 #[derive(Clone, Debug)]

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use cid::CidGeneric;
 use sled::{Db, Error as SledError, Tree};
-use tokio::task::{spawn_blocking, JoinHandle};
+use tokio::task::{JoinHandle, spawn_blocking};
 
 use crate::counter::Counter;
 use crate::{Blockstore, Error, Result};

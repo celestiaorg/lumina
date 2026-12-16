@@ -44,7 +44,7 @@ tendermint.workspace = true
 async-trait.workspace = true
 bytes.workspace = true
 cid = { workspace = true, features = ["serde-codec"] }
-dashmap = "6"
+dashmap.workspace = true
 either = "1.16.0"
 futures.workspace = true
 integer-encoding = "4.1.0"
@@ -126,9 +126,9 @@ lumina-utils = { workspace = true, features = ["test-utils"] }
 
 bytes.workspace = true
 ctor = "0.2"
-rstest = "0.26"
+rstest.workspace = true
 serde_json.workspace = true
-tempfile = "3"
+tempfile.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 
 [features]

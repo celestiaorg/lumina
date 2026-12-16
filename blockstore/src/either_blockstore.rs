@@ -107,12 +107,12 @@ where
     fn clone_from(&mut self, source: &Self) {
         match source {
             EitherBlockstore::Left(source_store) => match self {
-                EitherBlockstore::Left(ref mut self_store) => self_store.clone_from(source_store),
+                EitherBlockstore::Left(self_store) => self_store.clone_from(source_store),
                 EitherBlockstore::Right(_) => *self = EitherBlockstore::Left(source_store.clone()),
             },
             EitherBlockstore::Right(source_store) => match self {
                 EitherBlockstore::Left(_) => *self = EitherBlockstore::Right(source_store.clone()),
-                EitherBlockstore::Right(ref mut self_store) => self_store.clone_from(source_store),
+                EitherBlockstore::Right(self_store) => self_store.clone_from(source_store),
             },
         };
     }
@@ -125,8 +125,8 @@ where
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            EitherBlockstore::Left(ref store) => Debug::fmt(store, f),
-            EitherBlockstore::Right(ref store) => Debug::fmt(store, f),
+            EitherBlockstore::Left(store) => Debug::fmt(store, f),
+            EitherBlockstore::Right(store) => Debug::fmt(store, f),
         }
     }
 }
@@ -138,8 +138,8 @@ where
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            EitherBlockstore::Left(ref store) => Display::fmt(store, f),
-            EitherBlockstore::Right(ref store) => Display::fmt(store, f),
+            EitherBlockstore::Left(store) => Display::fmt(store, f),
+            EitherBlockstore::Right(store) => Display::fmt(store, f),
         }
     }
 }
