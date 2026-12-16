@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(all(feature = "wasm-bindgen", target_arch = "wasm32"))]
 use wasm_bindgen::prelude::*;
 
+use crate::blob::shares_needed_for_blob;
 use crate::consts::appconsts;
 #[cfg(feature = "uniffi")]
 use crate::error::UniffiResult;
@@ -57,6 +58,19 @@ pub struct Share {
     /// A raw data of the share.
     data: [u8; appconsts::SHARE_SIZE],
     is_parity: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SequenceMetadata {
+    pub(crate) version: u8,
+    pub(crate) length: u32,
+    pub(crate) signer: Option<AccAddress>,
+}
+
+impl SequenceMetadata {
+    pub(crate) fn shares_needed(&self) -> usize {
+        shares_needed_for_blob(self.length as usize, self.signer.is_some())
+    }
 }
 
 /// A list of shares that were published at particular height.
@@ -159,6 +173,29 @@ impl Share {
         } else {
             None
         }
+    }
+
+    pub(crate) fn sequence_metadata(&self) -> Result<SequenceMetadata> {
+        let length = self
+            .sequence_length()
+            .ok_or(Error::ExpectedShareWithSequenceStart)?;
+        let version = self
+            .info_byte()
+            .expect("sequence start has an info byte")
+            .version();
+        if !matches!(
+            version,
+            appconsts::SHARE_VERSION_ZERO
+                | appconsts::SHARE_VERSION_ONE
+                | appconsts::SHARE_VERSION_TWO
+        ) {
+            return Err(Error::UnsupportedShareVersion(version));
+        }
+        Ok(SequenceMetadata {
+            version,
+            length,
+            signer: self.signer(),
+        })
     }
 
     /// Returns true if the share is a padding share, i.e. it starts a sequence of zero length.
