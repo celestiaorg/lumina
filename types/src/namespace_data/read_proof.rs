@@ -791,6 +791,25 @@ mod tests {
     }
 
     #[test]
+    fn oversized_dah() {
+        // the index of the last row of the original data square doesn't fit in u16
+        let root = |ns: Namespace| crate::nmt::NamespacedHash::with_min_and_max_ns(*ns, *ns);
+        let last_row = usize::from(u16::MAX) + 1;
+        let mut roots = vec![root(ns(1)); 2 * (last_row + 1)];
+        roots[last_row] = root(ns(2));
+        let dah = DataAvailabilityHeader::new_unchecked(roots.clone(), roots);
+
+        let empty = NamespaceReadProof {
+            sequences: vec![],
+            end: None,
+        };
+        assert!(matches!(
+            empty.verify(ns(2), &dah),
+            Err(Error::Validation(_))
+        ));
+    }
+
+    #[test]
     fn absence_witness_outside_row() {
         let square = Square::new(2, &[Blob(ns(1), 1, false), Blob(ns(3), 1, false)]);
         let mut proof = square.proof(ns(2), 0);
