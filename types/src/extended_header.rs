@@ -591,6 +591,7 @@ impl TryFrom<RawExtendedHeader> for ExtendedHeader {
             dah,
         };
 
+        // `celestia-rpc` and `celestia-client` rely on this and do not validate again.
         eh.validate()?;
 
         Ok(eh)
@@ -793,6 +794,90 @@ mod tests {
     fn sample_eh_chain_3_block_1_to_256() -> Vec<ExtendedHeader> {
         let s = include_str!("../test_data/chain3/extended_header_block_1_to_256.json");
         serde_json::from_str(s).unwrap()
+    }
+
+    fn with_bad_signature(mut eh: ExtendedHeader) -> ExtendedHeader {
+        let tendermint::block::CommitSig::BlockIdFlagCommit { timestamp, .. } =
+            &mut eh.commit.signatures[0]
+        else {
+            unreachable!()
+        };
+        // The vote was signed over a different timestamp.
+        *timestamp = timestamp
+            .checked_add(std::time::Duration::from_secs(1))
+            .unwrap();
+        eh
+    }
+
+    fn with_dah_mismatch(mut eh: ExtendedHeader) -> ExtendedHeader {
+        invalidate(&mut eh);
+        eh
+    }
+
+    fn json_roundtrip_error(eh: &ExtendedHeader) -> String {
+        let json = serde_json::to_string(eh).unwrap();
+        serde_json::from_str::<ExtendedHeader>(&json)
+            .unwrap_err()
+            .to_string()
+    }
+
+    fn protobuf_roundtrip_error(eh: &ExtendedHeader) -> String {
+        let bytes = eh.clone().encode_vec();
+        ExtendedHeader::decode(bytes.as_slice())
+            .unwrap_err()
+            .to_string()
+    }
+
+    #[test]
+    fn json_deserialize_rejects_bad_signature() {
+        let eh = with_bad_signature(sample_eh_chain_1_block_27());
+        let validation_error = eh.validate().unwrap_err().to_string();
+
+        let error = json_roundtrip_error(&eh);
+
+        assert!(
+            error.contains(&validation_error),
+            "deserialization must fail with the validation error, got: {error}"
+        );
+    }
+
+    #[test]
+    fn json_deserialize_rejects_dah_mismatch() {
+        let eh = with_dah_mismatch(sample_eh_chain_1_block_27());
+        let validation_error = eh.validate().unwrap_err().to_string();
+
+        let error = json_roundtrip_error(&eh);
+
+        assert!(
+            error.contains(&validation_error),
+            "deserialization must fail with the validation error, got: {error}"
+        );
+    }
+
+    #[test]
+    fn protobuf_decode_rejects_bad_signature() {
+        let eh = with_bad_signature(sample_eh_chain_1_block_27());
+        let validation_error = eh.validate().unwrap_err().to_string();
+
+        let error = protobuf_roundtrip_error(&eh);
+
+        assert!(
+            error.contains(&validation_error),
+            "decoding must fail with the validation error, got: {error}"
+        );
+    }
+
+    #[test]
+    fn protobuf_decode_rejects_dah_mismatch() {
+        let eh = with_dah_mismatch(sample_eh_chain_1_block_27());
+        let validation_error = eh.validate().unwrap_err().to_string();
+
+        let error = protobuf_roundtrip_error(&eh);
+
+        assert!(
+            error.contains(&validation_error),
+            "decoding must fail with the validation error, got: {error}"
+        );
     }
 
     #[test]

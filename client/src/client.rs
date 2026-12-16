@@ -146,9 +146,7 @@ impl ClientInner {
     }
 
     pub(crate) async fn get_header_validated(&self, height: u64) -> Result<ExtendedHeader> {
-        let header = self.rpc.header_get_by_height(height).await?;
-        header.validate()?;
-        Ok(header)
+        Ok(self.rpc.header_get_by_height(height).await?)
     }
 }
 
@@ -477,7 +475,6 @@ impl ClientBuilder {
         )?;
 
         let head = rpc.header_network_head().await?;
-        head.validate()?;
 
         if let Some(grpc) = &grpc
             && &grpc.chain_id().await? != head.chain_id()

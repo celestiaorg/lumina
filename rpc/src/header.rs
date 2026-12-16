@@ -142,7 +142,6 @@ pub trait HeaderClient: ClientT {
     {
         try_stream! {
             let mut head = rpc::HeaderClient::header_local_head(self).await?;
-            head.validate().map_err(custom_client_error)?;
 
             let mut real_subscription = match rpc::HeaderSubscriptionClient::header_subscribe(self).await {
                 Ok(subscription) => Ok(Some(subscription)),
@@ -159,7 +158,6 @@ pub trait HeaderClient: ClientT {
                     None => rpc::HeaderClient::header_wait_for_height(self, head.height() + 1).await?,
                 };
 
-                header.validate().map_err(custom_client_error)?;
                 head.verify_adjacent(&header).map_err(custom_client_error)?;
 
                 head = header.clone();
