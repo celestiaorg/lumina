@@ -349,6 +349,15 @@ impl ValidateBasic for DataAvailabilityHeader {
             )
         }
 
+        // rows and columns are indexed with u16
+        if self.row_roots.len() > usize::from(u16::MAX) {
+            bail_validation!(
+                "row_roots len ({}) > maximum ({})",
+                self.row_roots.len(),
+                u16::MAX,
+            )
+        }
+
         Ok(())
     }
 }

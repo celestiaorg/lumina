@@ -39,7 +39,9 @@ use crate::{
 /// - Commitments of the blobs, as they need all the shares of a blob.
 ///
 /// Anyone can publish blobs in any namespace, so the caller has to decide which of
-/// the proven sequences are of interest, e.g. by their signer.
+/// the proven sequences are of interest, e.g. by their signer. That includes blobs
+/// of share version 2, which hold a Fibre commitment instead of the data, see
+/// [`ProvenSequence::share_version`].
 ///
 /// A sequence with a share version unknown to this library makes the verification
 /// fail, because the amount of shares it occupies is not known.
@@ -90,6 +92,9 @@ impl<'a> ProvenSequence<'a> {
     }
 
     /// Signer of the blob, if its share version has one.
+    ///
+    /// A padding share of such a share version has one too, but nobody signed it,
+    /// see [`ProvenSequence::is_padding`].
     pub fn signer(&self) -> Option<AccAddress> {
         self.metadata.signer
     }
@@ -445,6 +450,7 @@ fn prove_shares(
 mod tests {
     use super::*;
     use crate::ExtendedDataSquare;
+    use crate::blob::Commitment;
     use crate::consts::appconsts;
     use crate::namespace_data::NamespaceDataId;
     use crate::nmt::NS_SIZE;
@@ -459,6 +465,8 @@ mod tests {
         /// Namespace, length in shares and if it is signed.
         Blob(Namespace, usize, bool),
         Padding(Namespace),
+        /// Signed blob of share version 2, which holds a Fibre commitment in place of the data.
+        Fibre(Namespace),
         /// Sequence start with given share version and length in bytes, with no data.
         Start(Namespace, u8, u32),
     }
@@ -495,6 +503,22 @@ mod tests {
                         blobs.push(blob);
                     }
                     Padding(ns) => ods.push(sequence_start(ns, 0, 0)),
+                    Fibre(ns) => {
+                        let data = random_bytes(36);
+                        let signer = Some(SIGNER.into());
+                        let version = appconsts::SHARE_VERSION_TWO;
+                        let blob = crate::Blob {
+                            namespace: ns,
+                            commitment: Commitment::from_blob(ns, &data, version, signer.as_ref())
+                                .unwrap(),
+                            data,
+                            share_version: version,
+                            index: None,
+                            signer,
+                        };
+                        ods.extend(blob.to_shares().unwrap().iter().map(Share::to_vec));
+                        blobs.push(blob);
+                    }
                     Start(ns, version, len) => ods.push(sequence_start(ns, version, len)),
                 }
             }
@@ -772,6 +796,25 @@ mod tests {
     }
 
     #[test]
+    fn oversized_dah() {
+        // the index of the last row of the original data square doesn't fit in u16
+        let root = |ns: Namespace| crate::nmt::NamespacedHash::with_min_and_max_ns(*ns, *ns);
+        let last_row = usize::from(u16::MAX) + 1;
+        let mut roots = vec![root(ns(1)); 2 * (last_row + 1)];
+        roots[last_row] = root(ns(2));
+        let dah = DataAvailabilityHeader::new_unchecked(roots.clone(), roots);
+
+        let empty = NamespaceReadProof {
+            sequences: vec![],
+            end: None,
+        };
+        assert!(matches!(
+            empty.verify(ns(2), &dah),
+            Err(Error::Validation(_))
+        ));
+    }
+
+    #[test]
     fn absence_witness_outside_row() {
         let square = Square::new(2, &[Blob(ns(1), 1, false), Blob(ns(3), 1, false)]);
         let mut proof = square.proof(ns(2), 0);
@@ -986,6 +1029,46 @@ mod tests {
     }
 
     #[test]
+    fn flipped_ignore_max_ns() {
+        let square = square_with_last_blob(1);
+        let proof = square.proof(ns(2), usize::MAX);
+
+        for sequence in 0..proof.sequences.len() {
+            let mut proof = proof.clone();
+            let range = &mut proof.sequences[sequence][0].proof;
+            let nmt_rs::NamespaceProof::PresenceProof { ignore_max_ns, .. } = &mut **range else {
+                panic!("expected a presence proof");
+            };
+            *ignore_max_ns = false;
+
+            // parity shares are not ignored, so the root gets their namespace as its max one
+            assert!(matches!(
+                proof.verify(ns(2), &square.dah),
+                Err(Error::RangeProofError(
+                    nmt_rs::simple_merkle::error::RangeProofError::InvalidRoot
+                ))
+            ));
+        }
+    }
+
+    #[test]
+    fn range_of_other_row() {
+        let square = square_with_last_blob(1);
+        let data = square.namespace_data(ns(2));
+        let mut proof = square.proof(ns(2), usize::MAX);
+
+        // first two shares of the namespace are in the columns of the third blob, a row above it
+        proof.sequences[2] = prove_shares(data.rows(), 0..2, ns(2)).unwrap();
+
+        assert!(matches!(
+            proof.verify(ns(2), &square.dah),
+            Err(Error::RangeProofError(
+                nmt_rs::simple_merkle::error::RangeProofError::InvalidRoot
+            ))
+        ));
+    }
+
+    #[test]
     fn malformed_ranges() {
         let square = square_with_last_blob(1);
         let data = square.namespace_data(ns(2));
@@ -1048,6 +1131,35 @@ mod tests {
         };
         let err = proof.verify(ns(2), &square.dah).unwrap_err();
         assert!(matches!(err, Error::UnsupportedShareVersion(3)));
+    }
+
+    #[test]
+    fn share_version_two() {
+        // | 1 f p 3 |
+        let square = Square::new(
+            4,
+            &[
+                Blob(ns(1), 1, false),
+                Fibre(ns(2)),
+                Start(ns(2), appconsts::SHARE_VERSION_TWO, 0),
+                Blob(ns(3), 1, false),
+            ],
+        );
+        let blob = square.blobs(ns(2))[0];
+
+        for read in [0, usize::MAX] {
+            let proof = square.proof(ns(2), read);
+            let sequences = proof.verify(ns(2), &square.dah).unwrap();
+
+            assert_eq!(ranges(&sequences), [1..2, 2..3]);
+
+            assert_eq!(sequences[0].share_version(), appconsts::SHARE_VERSION_TWO);
+            assert_eq!(sequences[0].signer(), blob.signer);
+            assert_eq!(sequences[0].data().collect::<Vec<_>>().concat(), blob.data);
+
+            assert!(sequences[1].is_padding());
+            assert_eq!(sequences[1].share_version(), appconsts::SHARE_VERSION_TWO);
+        }
     }
 
     #[test]
