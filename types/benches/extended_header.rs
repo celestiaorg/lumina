@@ -5,9 +5,16 @@
 //! returns it over RPC. Decoding validates the header, so the cost of parsing
 //! is the difference between the two groups.
 //!
-//! Both use two saved Mocha-5 headers with 82 validators each. Quorum is
-//! reached after 47 commit signatures at height 1193993 (256 row roots) and
-//! after 40 at height 1194000 (8 row roots).
+//! Both use four saved headers, named `<network>_<height>`. They differ in how
+//! many commit signatures are verified before quorum is reached and in the
+//! width of the data availability header:
+//!
+//! | Header            | Validators | Signatures | Row roots |
+//! |-------------------|------------|------------|-----------|
+//! | `mainnet_9670781` | 100        | 57         | 32        |
+//! | `mocha5_1193993`  | 82         | 47         | 256       |
+//! | `mocha5_1194000`  | 82         | 40         | 8         |
+//! | `mocha4_9815642`  | 63         | 12         | 256       |
 //!
 //! ```sh
 //! cargo bench -p celestia-types --bench extended_header -- --save-baseline before
@@ -23,33 +30,39 @@ fn main() {
 
     use celestia_types::ExtendedHeader;
 
-    const HEADERS: [(&str, &str); 2] = [
+    const HEADERS: [(&str, &str); 4] = [
         (
-            "1193993",
+            "mainnet_9670781",
+            include_str!("extended_header/mainnet_9670781.json"),
+        ),
+        (
+            "mocha5_1193993",
             include_str!("extended_header/mocha5_1193993.json"),
         ),
         (
-            "1194000",
+            "mocha5_1194000",
             include_str!("extended_header/mocha5_1194000.json"),
+        ),
+        (
+            "mocha4_9815642",
+            include_str!("extended_header/mocha4_9815642.json"),
         ),
     ];
 
     let mut criterion = criterion::Criterion::default().configure_from_args();
 
     let mut group = criterion.benchmark_group("extended_header_validate");
-    for (height, json) in HEADERS {
+    for (name, json) in HEADERS {
         let header: ExtendedHeader = serde_json::from_str(json).unwrap();
         header.validate().unwrap();
 
-        group.bench_function(height, |b| {
-            b.iter(|| black_box(&header).validate().unwrap())
-        });
+        group.bench_function(name, |b| b.iter(|| black_box(&header).validate().unwrap()));
     }
     group.finish();
 
     let mut group = criterion.benchmark_group("extended_header_decode_json");
-    for (height, json) in HEADERS {
-        group.bench_function(height, |b| {
+    for (name, json) in HEADERS {
+        group.bench_function(name, |b| {
             b.iter(|| serde_json::from_str::<ExtendedHeader>(black_box(json)).unwrap())
         });
     }
