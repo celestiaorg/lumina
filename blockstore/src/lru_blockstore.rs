@@ -3,7 +3,7 @@ use std::{num::NonZeroUsize, sync::Mutex};
 use cid::CidGeneric;
 use lru::LruCache;
 
-use crate::{convert_cid, Blockstore, Result};
+use crate::{Blockstore, Result, convert_cid};
 
 /// An LRU cached [`Blockstore`].
 #[derive(Debug)]

@@ -45,11 +45,3 @@ tokio::runtime::Builder::new_current_thread()
     .unwrap()
     .block_on(put_and_get());
 ```
-
-## Contributing
-
-We welcome contributions! Please fork the repository and submit a pull request.
-
-## License
-
-Blockstore is licensed under the Apache 2.0 License. See the [LICENSE](./LICENSE) file for more details.
