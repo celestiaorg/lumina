@@ -72,6 +72,14 @@ wasm-bindgen-test.workspace = true
 name = "blob"
 harness = false
 
+[[bench]]
+name = "extended_header"
+harness = false
+
+[[bench]]
+name = "namespace_data"
+harness = false
+
 [features]
 default = []
 test-utils = ["dep:ed25519-dalek", "dep:rand"]
