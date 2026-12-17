@@ -244,6 +244,19 @@ mod imp {
     pub async fn spawn_stalling_grpc_server(
         first: FirstConnection,
     ) -> (SocketAddr, Arc<std::sync::atomic::AtomicUsize>) {
+        let (addr, connections, _) = spawn_recording_grpc_server(first).await;
+        (addr, connections)
+    }
+
+    /// Same as [`spawn_stalling_grpc_server`], and also records the
+    /// `user-agent` header of every request it receives.
+    pub async fn spawn_recording_grpc_server(
+        first: FirstConnection,
+    ) -> (
+        SocketAddr,
+        Arc<std::sync::atomic::AtomicUsize>,
+        Arc<std::sync::Mutex<Vec<String>>>,
+    ) {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         use celestia_proto::cosmos::base::node::v1beta1::ConfigResponse;
@@ -254,8 +267,10 @@ mod imp {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let connections = Arc::new(AtomicUsize::new(0));
+        let user_agents = Arc::new(std::sync::Mutex::new(Vec::new()));
 
         let counter = connections.clone();
+        let recorded = user_agents.clone();
         tokio::spawn(async move {
             // Sockets of black-holed connections are kept here so they stay open.
             let mut held = Vec::new();
@@ -272,39 +287,46 @@ mod imp {
                 let stall = conn_no == 1 && first == FirstConnection::StallResponses;
                 let stall_body = conn_no == 1 && first == FirstConnection::StallBody;
 
+                let recorded = recorded.clone();
                 tokio::spawn(async move {
-                    let service = service_fn(move |_req: Request<Incoming>| async move {
-                        if stall {
-                            std::future::pending::<()>().await;
+                    let service = service_fn(move |req: Request<Incoming>| {
+                        if let Some(ua) = req.headers().get(hyper::header::USER_AGENT) {
+                            let ua = String::from_utf8_lossy(ua.as_bytes()).into_owned();
+                            recorded.lock().unwrap().push(ua);
                         }
+                        async move {
+                            if stall {
+                                std::future::pending::<()>().await;
+                            }
 
-                        let msg = ConfigResponse {
-                            pruning_keep_recent: "0".into(),
-                            pruning_interval: "0".into(),
-                            ..Default::default()
+                            let msg = ConfigResponse {
+                                pruning_keep_recent: "0".into(),
+                                pruning_interval: "0".into(),
+                                ..Default::default()
+                            }
+                            .encode_to_vec();
+                            let mut data = Vec::with_capacity(5 + msg.len());
+                            data.push(0);
+                            data.extend_from_slice(&(msg.len() as u32).to_be_bytes());
+                            data.extend_from_slice(&msg);
+
+                            let mut trailers = hyper::HeaderMap::new();
+                            trailers.insert("grpc-status", "0".parse().unwrap());
+                            let frames: futures::stream::BoxStream<'static, _> = if stall_body {
+                                Box::pin(futures::stream::pending())
+                            } else {
+                                Box::pin(futures::stream::iter([
+                                    Ok::<_, Infallible>(Frame::data(Bytes::from(data))),
+                                    Ok(Frame::trailers(trailers)),
+                                ]))
+                            };
+
+                            let resp = Response::builder()
+                                .header("content-type", "application/grpc")
+                                .body(StreamBody::new(frames))
+                                .unwrap();
+                            Ok::<_, Infallible>(resp)
                         }
-                        .encode_to_vec();
-                        let mut data = Vec::with_capacity(5 + msg.len());
-                        data.push(0);
-                        data.extend_from_slice(&(msg.len() as u32).to_be_bytes());
-                        data.extend_from_slice(&msg);
-
-                        let mut trailers = hyper::HeaderMap::new();
-                        trailers.insert("grpc-status", "0".parse().unwrap());
-                        let frames: futures::stream::BoxStream<'static, _> = if stall_body {
-                            Box::pin(futures::stream::pending())
-                        } else {
-                            Box::pin(futures::stream::iter([
-                                Ok::<_, Infallible>(Frame::data(Bytes::from(data))),
-                                Ok(Frame::trailers(trailers)),
-                            ]))
-                        };
-
-                        let resp = Response::builder()
-                            .header("content-type", "application/grpc")
-                            .body(StreamBody::new(frames))
-                            .unwrap();
-                        Ok::<_, Infallible>(resp)
                     });
 
                     let _ = ServerBuilder::new(TokioExecutor::new())
@@ -315,7 +337,7 @@ mod imp {
             }
         });
 
-        (addr, connections)
+        (addr, connections, user_agents)
     }
 }
 

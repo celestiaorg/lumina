@@ -593,6 +593,10 @@ fn reconnect_channel(
     crate::reconnect::ReconnectChannel::new(endpoint)
 }
 
+/// Lets servers see which client version a tenant runs.
+#[cfg(not(target_arch = "wasm32"))]
+const USER_AGENT: &str = concat!("celestia-grpc/", env!("CARGO_PKG_VERSION"));
+
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(any(feature = "tls-native-roots", feature = "tls-webpki-roots"))]
 mod imp {
@@ -608,7 +612,7 @@ mod imp {
         let tls_config = ClientTlsConfig::new().with_enabled_roots();
 
         let endpoint = TonicEndpoint::from_shared(url.clone())?
-            .user_agent("celestia-grpc")?
+            .user_agent(USER_AGENT)?
             .tls_config(tls_config)?;
         let channel = reconnect_channel(endpoint, &context, keep_alive);
         let reconnect = channel.reconnect_hook();
@@ -639,7 +643,7 @@ mod imp {
             return Err(GrpcClientBuilderError::TlsNotSupported);
         }
 
-        let endpoint = TonicEndpoint::from_shared(url.clone())?.user_agent("celestia-grpc")?;
+        let endpoint = TonicEndpoint::from_shared(url.clone())?.user_agent(USER_AGENT)?;
         let channel = reconnect_channel(endpoint, &context, keep_alive);
         let reconnect = channel.reconnect_hook();
 
@@ -871,6 +875,30 @@ mod tests {
         };
 
         assert_eq!(error.code(), tonic::Code::DeadlineExceeded);
+    }
+
+    /// Servers log the User-Agent, so they can see which client version each
+    /// tenant runs.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn user_agent_names_crate_version() {
+        use crate::test_utils::{FirstConnection, spawn_recording_grpc_server};
+
+        let (addr, _, user_agents) = spawn_recording_grpc_server(FirstConnection::Answer).await;
+        let client = GrpcClientBuilder::new()
+            .url(format!("http://{addr}"))
+            .build()
+            .unwrap();
+        client.get_node_config().await.unwrap();
+
+        let expected = format!("celestia-grpc/{}", env!("CARGO_PKG_VERSION"));
+        let user_agents = user_agents.lock().unwrap();
+        assert_eq!(user_agents.len(), 1);
+        assert!(
+            user_agents[0].starts_with(&expected),
+            "user-agent {:?} does not start with {expected:?}",
+            user_agents[0]
+        );
     }
 
     #[cfg(not(target_arch = "wasm32"))]

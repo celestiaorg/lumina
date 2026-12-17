@@ -38,6 +38,8 @@ mod native {
     use crate::Error;
 
     const MAX_RESPONSE_SIZE: usize = 256 * 1024 * 1024;
+    /// Lets servers see which client version a tenant runs.
+    const USER_AGENT: &str = concat!("celestia-rpc/", env!("CARGO_PKG_VERSION"));
     const HTTP_TCP_KEEPALIVE_IDLE: Duration = Duration::from_secs(30);
     const HTTP_TCP_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
     const HTTP_TCP_KEEPALIVE_RETRIES: u32 = 3;
@@ -400,6 +402,7 @@ mod native {
 
     fn build_headers(auth_token: Option<&str>) -> Result<HeaderMap, Error> {
         let mut headers = HeaderMap::new();
+        headers.insert(header::USER_AGENT, HeaderValue::from_static(USER_AGENT));
 
         if let Some(token) = auth_token {
             let val = HeaderValue::from_str(&format!("Bearer {token}"))?;
@@ -1063,6 +1066,43 @@ mod native {
             // The slow request finished on the old client.
             assert_eq!(slow.unwrap(), 0);
             assert_eq!(build_count.load(Ordering::SeqCst), 2);
+        }
+
+        /// Servers log the User-Agent, so they can see which client version
+        /// each tenant runs.
+        #[tokio::test]
+        async fn http_user_agent_names_crate_version() {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                // Only the request head is needed.
+                while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                    let n = stream.read(&mut chunk).await.unwrap();
+                    buf.extend_from_slice(&chunk[..n]);
+                }
+                let head = String::from_utf8_lossy(&buf).to_ascii_lowercase();
+                let body = r#"{"jsonrpc":"2.0","id":0,"result":1}"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
+                    body.len()
+                );
+                stream.write_all(resp.as_bytes()).await.unwrap();
+                head.lines()
+                    .find_map(|l| l.strip_prefix("user-agent: ").map(str::to_owned))
+            });
+
+            let client = Client::new(&url, None, None, Some(Duration::from_secs(5)))
+                .await
+                .unwrap();
+            let _: u64 = client.request("test", Vec::<u8>::new()).await.unwrap();
+
+            let expected = format!("celestia-rpc/{}", env!("CARGO_PKG_VERSION"));
+            assert_eq!(server.await.unwrap().as_deref(), Some(expected.as_str()));
         }
 
         /// Reproduces a stalled HTTP/2 connection: the server accepts the
