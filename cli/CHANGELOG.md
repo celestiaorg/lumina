@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- The Mocha network now is `mocha-5`, because `mocha-4` was shut down ([#1207](https://github.com/celestiaorg/lumina/pull/1207)). `--network mocha-4` is not accepted anymore; use `mocha` or `mocha-5`. The node starts with an empty store for `mocha-5`.
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/lumina-cli-v1.2.0...lumina-cli-v1.3.0) - 2026-10-05
 
 ### Other

@@ -8,6 +8,9 @@ pr_name = "chore{% if package %}({{ package }}){% endif %}: [medium] release{% i
 
 [changelog]
 commit_preprocessors = [
+  # these commits were marked as breaking (`!`) but don't break the public API,
+  # so don't label them as breaking in the changelog
+  { pattern = '^(\w+(?:\([^)]*\))?)!(: [^\n]*\(#(?:1143|1151|1162)\))', replace = "${1}${2}" },
   # drop the review level tag (e.g. `fix: [low] foo` -> `fix: foo`)
   { pattern = '^(\w+(\([^)]*\))?!?: )\[(high|medium|low)\] ', replace = "${1}" },
   # setting preprocessors replaces release-plz's default PR link preprocessor, so keep it

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- The Mocha network now is `mocha-5`, because `mocha-4` was shut down ([#1207](https://github.com/celestiaorg/lumina/pull/1207)). The IndexedDB stores are named after the network id, so a Mocha node starts with empty `lumina-mocha-5` stores. You can delete the old `lumina-mocha-4` stores.
+- `ErrorCode` has new variants, including `Internal` and `Unknown` ([#1147](https://github.com/celestiaorg/lumina/pull/1147), [#1156](https://github.com/celestiaorg/lumina/pull/1156)). Handle unknown values where you switch over `ErrorCode`.
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/lumina-node-wasm-v1.2.0...lumina-node-wasm-v1.3.0) - 2026-10-05
 
 ### Other
