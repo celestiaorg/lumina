@@ -30,6 +30,7 @@ Supported features:
 | [`celestia-proto`](https://crates.io/crates/celestia-proto) | [![crates.io celestia-proto](https://img.shields.io/crates/v/celestia-proto)](https://crates.io/crates/celestia-proto) |
 | [`celestia-rpc`](https://crates.io/crates/celestia-rpc) | [![crates.io celestia-rpc](https://img.shields.io/crates/v/celestia-rpc)](https://crates.io/crates/celestia-rpc) |
 | [`celestia-grpc`](https://crates.io/crates/celestia-grpc) | [![crates.io celestia-grpc](https://img.shields.io/crates/v/celestia-grpc)](https://crates.io/crates/celestia-grpc) |
+| [`leopard-codec`](https://crates.io/crates/leopard-codec) | [![crates.io leopard-codec](https://img.shields.io/crates/v/leopard-codec)](https://crates.io/crates/leopard-codec) |
 
 ## Installing the node
 

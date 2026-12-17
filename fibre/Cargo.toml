@@ -7,7 +7,7 @@ description = "Client library for the Celestia Fibre data availability protocol"
 authors = ["Celestia <contact@celestia.org>"]
 homepage = "https://www.celestia.org"
 repository = "https://github.com/celestiaorg/lumina"
-rust-version = "1.88"
+rust-version = "1.89"
 
 [dependencies]
 celestia-grpc.workspace = true

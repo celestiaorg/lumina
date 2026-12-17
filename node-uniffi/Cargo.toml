@@ -8,7 +8,7 @@ authors = ["Celestia <contact@celestia.org>"]
 homepage = "https://www.celestia.org"
 repository = "https://github.com/celestiaorg/lumina"
 readme = "README.md"
-rust-version = "1.88"
+rust-version = "1.89"
 
 [lib]
 crate-type = ["lib", "staticlib", "cdylib"]
