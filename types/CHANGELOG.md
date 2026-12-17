@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0](https://github.com/celestiaorg/lumina/compare/celestia-types-v1.3.0...celestia-types-v2.0.0) - 2026-12-17
+
+### Added
+
+- *(types)* add proof of all sequences of a namespace revealing only their first shares ([#1195](https://github.com/celestiaorg/lumina/pull/1195))
+- *(types)* iterate share sequences of namespace data ([#1192](https://github.com/celestiaorg/lumina/pull/1192))
+- *(types)* add iterator over share sequences ([#1193](https://github.com/celestiaorg/lumina/pull/1193))
+- *(types)* expose blob share count, padding check and namespace rows ([#1191](https://github.com/celestiaorg/lumina/pull/1191))
+
+### Fixed
+
+- *(types)* don't panic in NamespaceData::verify on an oversized DAH ([#1199](https://github.com/celestiaorg/lumina/pull/1199))
+- *(types,node)* tighten sample/EDS bounds checks and sync anchoring ([#1165](https://github.com/celestiaorg/lumina/pull/1165))
+- *(types)* [**breaking**] decode tx error codes by codespace ([#1156](https://github.com/celestiaorg/lumina/pull/1156))
+- *(types)* [**breaking**] add missing celestia-app tx error codes ([#1147](https://github.com/celestiaorg/lumina/pull/1147))
+- *(types)* classify BEFP shares by both coordinates ([#1152](https://github.com/celestiaorg/lumina/pull/1152))
+- *(types)* reject out-of-range coordinates in Sample::verify ([#1151](https://github.com/celestiaorg/lumina/pull/1151))
+- *(types)* reject empty rows in Row::from_raw ([#1143](https://github.com/celestiaorg/lumina/pull/1143))
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+- *(deps)* resolve open security advisories ([#1172](https://github.com/celestiaorg/lumina/pull/1172))
+- [**breaking**] remove bad encoding fraud proof support ([#1154](https://github.com/celestiaorg/lumina/pull/1154))
+- *(types)* add missing CI structured fuzz targets and lint ([#1150](https://github.com/celestiaorg/lumina/pull/1150))
+- *(types)* improving fuzz penetration by adding arbitrary ([#1148](https://github.com/celestiaorg/lumina/pull/1148))
+- *(types)* add fuzz testing to types crate ([#1142](https://github.com/celestiaorg/lumina/pull/1142))
+- *(types)* more tests for namespace and headers to increase coverage ([#1145](https://github.com/celestiaorg/lumina/pull/1145))
+- *(types)* preallocate sparse blob shares ([#984](https://github.com/celestiaorg/lumina/pull/984))
+- *(types)* compute commitment roots without retaining NMT leaves ([#982](https://github.com/celestiaorg/lumina/pull/982))
+- *(client)* profile blob submission allocations ([#990](https://github.com/celestiaorg/lumina/pull/990))
+
 ### ⚠️ Breaking changes
 
 This is a minor release, but it has these breaking changes. Check them before you upgrade.

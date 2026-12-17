@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0](https://github.com/celestiaorg/lumina/compare/celestia-grpc-v1.3.0...celestia-grpc-v2.0.0) - 2026-12-17
+
+### Added
+
+- *(rpc,grpc)* send the crate version in the User-Agent ([#1220](https://github.com/celestiaorg/lumina/pull/1220))
+- *(fibre)* [**breaking**] make rustls crypto provider selectable on native ([#1155](https://github.com/celestiaorg/lumina/pull/1155))
+
+### Fixed
+
+- *(grpc)* open a new HTTP/2 connection after a request timeout ([#1180](https://github.com/celestiaorg/lumina/pull/1180))
+- *(types)* [**breaking**] decode tx error codes by codespace ([#1156](https://github.com/celestiaorg/lumina/pull/1156))
+
+### Other
+
+- *(deps)* resolve open security advisories ([#1172](https://github.com/celestiaorg/lumina/pull/1172))
+- *(grpc)* right-size broadcast encoding buffers ([#983](https://github.com/celestiaorg/lumina/pull/983))
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-grpc-v1.2.0...celestia-grpc-v1.3.0) - 2026-10-05
 
 ### Other

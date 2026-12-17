@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0](https://github.com/celestiaorg/lumina/compare/lumina-node-wasm-v1.3.0...lumina-node-wasm-v2.0.0) - 2026-12-17
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+- *(deps)* bump minimatch and cross-spawn in JS tooling lockfiles ([#1189](https://github.com/celestiaorg/lumina/pull/1189))
+- *(deps)* resolve open security advisories ([#1172](https://github.com/celestiaorg/lumina/pull/1172))
+
 ### ⚠️ Breaking changes
 
 This is a minor release, but it has these breaking changes. Check them before you upgrade.

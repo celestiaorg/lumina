@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0](https://github.com/celestiaorg/lumina/compare/rsema1d-v1.3.0...rsema1d-v2.0.0) - 2026-12-17
+
+### Other
+
+- *(rsema1d)* fill repository, authors and homepage in Cargo.toml ([#1196](https://github.com/celestiaorg/lumina/pull/1196))
+- *(rsema1d)* move serde to dev-dependencies ([#1177](https://github.com/celestiaorg/lumina/pull/1177))
+- *(rsema1d)* compute original-row RLCs with PMULL on aarch64 ([#1162](https://github.com/celestiaorg/lumina/pull/1162))
+- *(rsema1d)* hash row-tree leaves in interleaved pairs ([#1161](https://github.com/celestiaorg/lumina/pull/1161))
+- *(rsema1d)* fuzz RLCs at production K and run fuzzers nightly ([#1166](https://github.com/celestiaorg/lumina/pull/1166))
+- *(rsema1d)* add fuzz targets and aarch64 CI job ([#1164](https://github.com/celestiaorg/lumina/pull/1164))
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/rsema1d-v1.2.0...rsema1d-v1.3.0) - 2026-10-05
 
 ### Added

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0](https://github.com/celestiaorg/lumina/compare/celestia-client-v1.3.0...celestia-client-v2.0.0) - 2026-12-17
+
+### Added
+
+- *(fibre)* [**breaking**] make rustls crypto provider selectable on native ([#1155](https://github.com/celestiaorg/lumina/pull/1155))
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+- *(client)* fix delegation and devnet port flakes ([#1211](https://github.com/celestiaorg/lumina/pull/1211))
+- [**breaking**] remove bad encoding fraud proof support ([#1154](https://github.com/celestiaorg/lumina/pull/1154))
+- *(client)* profile blob submission allocations ([#990](https://github.com/celestiaorg/lumina/pull/990))
+
 ### ⚠️ Breaking changes
 
 This is a minor release, but it has these breaking changes. Check them before you upgrade.

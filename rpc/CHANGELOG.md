@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.3.0...celestia-rpc-v2.0.0) - 2026-12-17
+
+### Added
+
+- *(rpc,grpc)* send the crate version in the User-Agent ([#1220](https://github.com/celestiaorg/lumina/pull/1220))
+- *(rpc)* correlate HTTP timeouts with proxy logs by request ID ([#1214](https://github.com/celestiaorg/lumina/pull/1214))
+
+### Fixed
+
+- *(rpc)* open a new HTTP connection after a request timeout ([#1179](https://github.com/celestiaorg/lumina/pull/1179))
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+- [**breaking**] remove bad encoding fraud proof support ([#1154](https://github.com/celestiaorg/lumina/pull/1154))
+
 ### ⚠️ Breaking changes
 
 This is a minor release, but it has these breaking changes. Check them before you upgrade.
