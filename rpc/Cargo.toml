@@ -80,6 +80,7 @@ hyper-util = { workspace = true, features = ["tokio"] }
 rcgen = "0.13"
 rustls = { workspace = true, features = ["ring", "std", "tls12"] }
 tokio-rustls = { workspace = true, features = ["ring"] }
+tracing-subscriber.workspace = true
 libp2p = { workspace = true, features = [
   "tokio",
   "macros",

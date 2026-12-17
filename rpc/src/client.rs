@@ -28,6 +28,7 @@ mod native {
         HeaderMap, HttpBackend, HttpClient, HttpClientBuilder, HttpRequest, RpcLogger, RpcService,
     };
     use jsonrpsee::ws_client::{PingConfig, WsClient, WsClientBuilder};
+    use lumina_utils::failover::record_failed_request;
     use serde::de::DeserializeOwned;
     use tokio::sync::RwLock;
     use tower::util::MapRequest;
@@ -310,7 +311,9 @@ mod native {
             debug!(method, %client_request_id, "sending HTTP RPC");
             let res = CLIENT_REQUEST_ID.scope(client_request_id, call).await;
             if let Err(err) = &res {
-                if matches!(err, ClientError::RequestTimeout | ClientError::Transport(_)) {
+                if matches!(err, ClientError::RequestTimeout | ClientError::Transport(_))
+                    && !record_failed_request(method, client_request_id)
+                {
                     warn!(method, %client_request_id, error = %err, "HTTP RPC failed");
                 }
                 if should_reconnect_http(err) {
