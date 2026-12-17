@@ -68,46 +68,60 @@ jobs:
           tools/set-release-version.sh "$VERSION"
 
           if git diff --quiet; then
-            echo "Version is already $VERSION"
-            exit
-          fi
+            echo "Files already have version $VERSION"
+          else
+            # Commit through the GraphQL API, so that GitHub signs the commit.
+            # Cargo.lock is too large for a command-line argument, so go through files.
+            git diff --name-only | while read -r path; do
+              base64 --wrap 0 "$path" > "$RUNNER_TEMP/contents"
+              jq -n --arg path "$path" --rawfile contents "$RUNNER_TEMP/contents" \
+                '{path: $path, contents: $contents}'
+            done > "$RUNNER_TEMP/additions.json"
 
-          # Commit through the GraphQL API, so that GitHub signs the commit.
-          # Cargo.lock is too large for a command-line argument, so go through files.
-          git diff --name-only | while read -r path; do
-            base64 --wrap 0 "$path" > "$RUNNER_TEMP/contents"
-            jq -n --arg path "$path" --rawfile contents "$RUNNER_TEMP/contents" \
-              '{path: $path, contents: $contents}'
-          done > "$RUNNER_TEMP/additions.json"
-
-          jq -n \
-            --arg branch "$PR_BRANCH" \
-            --arg oid "$(git rev-parse HEAD)" \
-            --arg headline "set release version to $VERSION" \
-            --slurpfile additions "$RUNNER_TEMP/additions.json" \
-            '{
-              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { commitUrl } } }",
-              variables: {
-                input: {
-                  branch: { repositoryNameWithOwner: "celestiaorg/lumina", branchName: $branch },
-                  message: { headline: $headline },
-                  expectedHeadOid: $oid,
-                  fileChanges: { additions: $additions }
+            jq -n \
+              --arg branch "$PR_BRANCH" \
+              --arg oid "$(git rev-parse HEAD)" \
+              --arg headline "set release version to $VERSION" \
+              --slurpfile additions "$RUNNER_TEMP/additions.json" \
+              '{
+                query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { commitUrl } } }",
+                variables: {
+                  input: {
+                    branch: { repositoryNameWithOwner: "celestiaorg/lumina", branchName: $branch },
+                    message: { headline: $headline },
+                    expectedHeadOid: $oid,
+                    fileChanges: { additions: $additions }
+                  }
                 }
-              }
-            }' > "$RUNNER_TEMP/query.json"
+              }' > "$RUNNER_TEMP/query.json"
 
-          result="$(curl -sS https://api.github.com/graphql \
-            -H "Accept: application/vnd.github+json" \
-            -H "Content-Type: application/json" \
-            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-            --data @"$RUNNER_TEMP/query.json")"
+            result="$(curl -sS https://api.github.com/graphql \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+              --data @"$RUNNER_TEMP/query.json")"
 
-          if echo "$result" | jq -e '.errors | length != 0' >/dev/null; then
-            echo "Commit failed: $(echo "$result" | jq '.errors')" >&2
-            exit 1
+            if echo "$result" | jq -e '.errors | length != 0' >/dev/null; then
+              echo "Commit failed: $(echo "$result" | jq '.errors')" >&2
+              exit 1
+            fi
+            echo "Release version set to $VERSION: $(echo "$result" | jq -r '.data.createCommitOnBranch.commit.commitUrl')"
           fi
-          echo "Release version set to $VERSION: $(echo "$result" | jq -r '.data.createCommitOnBranch.commit.commitUrl')"
+
+          # release-plz wrote its own version in the PR title and summary.
+          pr_number="$(jq -r .number <<<"$PR")"
+          curl -sS --fail-with-body \
+            "https://api.github.com/repos/celestiaorg/lumina/pulls/$pr_number" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" |
+            tools/set-release-pr-version.sh "$VERSION" > "$RUNNER_TEMP/pr.json"
+
+          curl -sS --fail-with-body -X PATCH \
+            "https://api.github.com/repos/celestiaorg/lumina/pulls/$pr_number" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            --data @"$RUNNER_TEMP/pr.json" > /dev/null
+          echo "PR title set to: $(jq -r .title "$RUNNER_TEMP/pr.json")"
 
   update-npm-release-assets:
     name: Update npm Release Assets
