@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.0.0](https://github.com/celestiaorg/lumina/compare/lumina-cli-v1.3.0...lumina-cli-v2.0.0) - 2026-12-17
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/lumina-cli-v1.3.0...lumina-cli-v1.5.0) - 2026-12-17
 
 ### Other
 

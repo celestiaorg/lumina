@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.0.0](https://github.com/celestiaorg/lumina/compare/celestia-grpc-macros-v1.3.0...celestia-grpc-macros-v2.0.0) - 2026-12-17
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/celestia-grpc-macros-v1.3.0...celestia-grpc-macros-v1.5.0) - 2026-12-17
 
 ### Fixed
 
