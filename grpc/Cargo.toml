@@ -39,6 +39,7 @@ http-body-util.workspace = true
 ics23 = { version = "0.12", default-features = false }
 k256.workspace = true
 prost.workspace = true
+rand.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
 signature = "2"
@@ -69,7 +70,6 @@ wasm-bindgen-futures = { workspace = true, optional = true }
 celestia-rpc.workspace = true
 futures.workspace = true
 lumina-utils = { workspace = true, features = ["test-utils"] }
-rand.workspace = true
 tracing-subscriber.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
