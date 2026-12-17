@@ -44,7 +44,9 @@ tendermint-proto.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 http.workspace = true
 jsonrpsee = { workspace = true, features = ["http-client", "ws-client"] }
-tokio = { workspace = true, features = ["sync"] }
+rand.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tower.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 gloo-net = { workspace = true, features = [

@@ -35,7 +35,7 @@ hyper-util = { workspace = true, features = ["tokio"] }
 http.workspace = true
 tokio-rustls = { workspace = true, features = ["logging"] }
 tonic = { workspace = true, features = ["codegen"] }
-tower = { version = "0.5.2", features = ["util"] }
+tower.workspace = true
 x509-parser = "0.18"
 prost.workspace = true
 tendermint-proto.workspace = true
