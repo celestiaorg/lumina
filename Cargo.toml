@@ -95,6 +95,7 @@ tokio = "1.53.0"
 tokio-rustls = { version = "0.26.1", default-features = false }
 tokio-util = "0.7.14"
 tokio-stream = "0.1.18"
+tower = { version = "0.5.2", features = ["util"] }
 tonic = { version = "0.13", default-features = false }
 tonic-build = { version = "0.13", default-features = false }
 tonic-web-wasm-client = "0.7"
