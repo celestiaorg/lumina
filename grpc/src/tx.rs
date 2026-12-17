@@ -1,3 +1,4 @@
+use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 
 use celestia_types::hash::Hash;
@@ -48,12 +49,20 @@ impl SubmittedTx {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct BroadcastedTx {
     /// Broadcasted bytes
-    pub tx: Vec<u8>,
+    pub tx: Bytes,
     /// Transaction hash
     pub hash: Hash,
     /// Transaction sequence
     pub sequence: u64,
 }
+
+// Foreign bindings see a plain byte array.
+#[cfg(feature = "uniffi")]
+uniffi::custom_type!(Bytes, Vec<u8>, {
+    remote,
+    try_lift: |value| Ok(Bytes::from(value)),
+    lower: |value| value.to_vec()
+});
 
 const DEFAULT_CONFIRMATION_INTERVAL_MS: u64 = 500;
 
@@ -250,7 +259,7 @@ mod wbg {
 
     impl From<BroadcastedTx> for JsBroadcastedTx {
         fn from(value: BroadcastedTx) -> JsBroadcastedTx {
-            let tx_bytes = Uint8Array::from(value.tx.as_slice());
+            let tx_bytes = Uint8Array::from(value.tx.as_ref());
             let obj = make_object!(
                 "tx" => tx_bytes.into(),
                 "hash" => value.hash.to_string().into(),
@@ -266,7 +275,7 @@ mod wbg {
 
         fn try_from(value: JsBroadcastedTx) -> Result<BroadcastedTx, Self::Error> {
             Ok(BroadcastedTx {
-                tx: value.tx(),
+                tx: value.tx().into(),
                 hash: value.hash().parse()?,
                 sequence: value.sequence().try_into().map_err(|i| {
                     crate::Error::InvalidBroadcastedTx(format!("invalid sequence: {i}"))
@@ -310,5 +319,36 @@ impl From<SubmittedTx> for (BroadcastedTx, AsyncGrpcCall<TxInfo>) {
         }: SubmittedTx,
     ) -> Self {
         (broadcasted_tx, confirm_tx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `tx` used to be a `Vec<u8>`: values serialized before must still deserialize.
+    #[test]
+    fn broadcasted_tx_serde_matches_vec_format() {
+        #[derive(Serialize)]
+        struct VecBroadcastedTx {
+            tx: Vec<u8>,
+            hash: Hash,
+            sequence: u64,
+        }
+
+        let tx = BroadcastedTx {
+            tx: Bytes::from_static(&[0, 1, 2, 0xff]),
+            hash: Hash::Sha256([7; 32]),
+            sequence: 42,
+        };
+        let old = VecBroadcastedTx {
+            tx: tx.tx.to_vec(),
+            hash: tx.hash,
+            sequence: tx.sequence,
+        };
+
+        let json = serde_json::to_string(&tx).unwrap();
+        assert_eq!(json, serde_json::to_string(&old).unwrap());
+        assert_eq!(serde_json::from_str::<BroadcastedTx>(&json).unwrap(), tx);
     }
 }

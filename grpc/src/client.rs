@@ -2,6 +2,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use ::tendermint::chain::Id;
+use bytes::Bytes;
 use celestia_types::any::IntoProtobufAny;
 use k256::ecdsa::VerifyingKey;
 use lumina_utils::failover::Failover;
@@ -28,8 +29,8 @@ use celestia_proto::cosmos::base::node::v1beta1::StatusRequest;
 use celestia_proto::cosmos::base::node::v1beta1::service_client::ServiceClient as ConfigServiceClient;
 use celestia_proto::cosmos::base::tendermint::v1beta1::service_client::ServiceClient as TendermintServiceClient;
 use celestia_proto::cosmos::staking::v1beta1::query_client::QueryClient as StakingQueryClient;
+use celestia_proto::cosmos::tx::v1beta1::BroadcastTxResponse;
 use celestia_proto::cosmos::tx::v1beta1::service_client::ServiceClient as TxServiceClient;
-use celestia_proto::cosmos::tx::v1beta1::{BroadcastTxRequest, BroadcastTxResponse};
 use celestia_proto::cosmos::tx::v1beta1::{GetTxsEventRequest, GetTxsEventResponse};
 use celestia_proto::tendermint_celestia_mods::rpc::grpc::ValidatorSetResponse;
 use celestia_proto::tendermint_celestia_mods::rpc::grpc::block_api_client::BlockApiClient as FibreBlockApiClient;
@@ -82,13 +83,24 @@ struct AccountGuard<'a> {
     signer: &'a BoxedDocSigner,
 }
 
+/// Wire-compatible copy of `cosmos.tx.v1beta1.BroadcastTxRequest` that holds the
+/// transaction in [`Bytes`], so each failover attempt and each retransmission
+/// shares one buffer instead of copying the whole transaction.
+#[derive(Clone, PartialEq, prost::Message)]
+struct SharedBroadcastTxRequest {
+    #[prost(bytes = "bytes", tag = "1")]
+    tx_bytes: Bytes,
+    #[prost(int32, tag = "2")]
+    mode: i32,
+}
+
 #[derive(Debug, Clone, Copy)]
 struct BroadcastTxCodec {
     buffer_settings: tonic::codec::BufferSettings,
 }
 
 impl BroadcastTxCodec {
-    fn new(request: &BroadcastTxRequest) -> Self {
+    fn new(request: &SharedBroadcastTxRequest) -> Self {
         let frame_size = request
             .encoded_len()
             .checked_add(5)
@@ -100,28 +112,21 @@ impl BroadcastTxCodec {
     }
 }
 
+type BroadcastTxProstCodec =
+    tonic::codec::ProstCodec<SharedBroadcastTxRequest, BroadcastTxResponse>;
+
 impl tonic::codec::Codec for BroadcastTxCodec {
-    type Encode = BroadcastTxRequest;
+    type Encode = SharedBroadcastTxRequest;
     type Decode = BroadcastTxResponse;
-    type Encoder = <tonic::codec::ProstCodec<
-        BroadcastTxRequest,
-        BroadcastTxResponse,
-    > as tonic::codec::Codec>::Encoder;
-    type Decoder = <tonic::codec::ProstCodec<
-        BroadcastTxRequest,
-        BroadcastTxResponse,
-    > as tonic::codec::Codec>::Decoder;
+    type Encoder = <BroadcastTxProstCodec as tonic::codec::Codec>::Encoder;
+    type Decoder = <BroadcastTxProstCodec as tonic::codec::Codec>::Decoder;
 
     fn encoder(&mut self) -> Self::Encoder {
-        tonic::codec::ProstCodec::<BroadcastTxRequest, BroadcastTxResponse>::raw_encoder(
-            self.buffer_settings,
-        )
+        BroadcastTxProstCodec::raw_encoder(self.buffer_settings)
     }
 
     fn decoder(&mut self) -> Self::Decoder {
-        tonic::codec::ProstCodec::<BroadcastTxRequest, BroadcastTxResponse>::raw_decoder(
-            tonic::codec::BufferSettings::default(),
-        )
+        BroadcastTxProstCodec::raw_decoder(tonic::codec::BufferSettings::default())
     }
 }
 
@@ -255,12 +260,12 @@ impl GrpcClient {
     /// Broadcast prepared and serialised transaction
     pub fn broadcast_tx(
         &self,
-        tx_bytes: Vec<u8>,
+        tx_bytes: impl Into<Bytes>,
         mode: BroadcastMode,
     ) -> AsyncGrpcCall<TxResponse> {
         let failover = self.inner.failover.clone();
-        let param = BroadcastTxRequest {
-            tx_bytes,
+        let param = SharedBroadcastTxRequest {
+            tx_bytes: tx_bytes.into(),
             mode: mode.into(),
         };
 
@@ -585,9 +590,7 @@ impl GrpcClient {
         let blobs = blobs.to_vec();
 
         AsyncGrpcCall::new(move |context| async move {
-            let tx = this
-                .submit_blobs_impl(&blobs, cfg.clone(), &context)
-                .await?;
+            let tx = this.submit_blobs_impl(blobs, cfg.clone(), &context).await?;
             this.confirm_tx(tx, cfg, &context).await
         })
     }
@@ -629,7 +632,7 @@ impl GrpcClient {
         AsyncGrpcCall::new(move |context| async move {
             let broadcasted_tx = this
                 .clone()
-                .submit_blobs_impl(&blobs, cfg.clone(), &context)
+                .submit_blobs_impl(blobs, cfg.clone(), &context)
                 .await?;
 
             Ok(SubmittedTx::new(
@@ -757,20 +760,19 @@ impl GrpcClient {
 
     async fn submit_blobs_impl(
         &self,
-        blobs: &[Blob],
+        blobs: Vec<Blob>,
         cfg: TxConfig,
         context: &Context,
     ) -> Result<BroadcastedTx> {
         if blobs.is_empty() {
             return Err(Error::TxEmptyBlobList);
         }
-        reject_fibre_blob_submission(blobs)?;
-        for blob in blobs {
+        reject_fibre_blob_submission(&blobs)?;
+        for blob in &blobs {
             blob.validate()?;
         }
 
-        self.sign_and_broadcast_blobs(blobs.to_vec(), cfg.clone(), context)
-            .await
+        self.sign_and_broadcast_blobs(blobs, cfg, context).await
     }
 
     async fn load_chain_state(&self, context: &Context) -> Result<&ChainState> {
@@ -868,60 +870,21 @@ impl GrpcClient {
             memo: cfg.memo.clone().unwrap_or_default(),
             ..RawTxBody::default()
         };
-        let blobs: Vec<_> = blobs.into_iter().map(Into::into).collect();
+        let blob_tx = RawBlobTx {
+            tx: Vec::new(),
+            blobs: blobs.into_iter().map(Into::into).collect(),
+            type_id: BLOB_TX_TYPE_ID.to_string(),
+        };
 
-        // in case parallel submission failed because of the sequence mismatch,
-        // we update the account, resign and broadcast transaction
-        loop {
-            let res = self
-                .calculate_transaction_gas_params(
-                    &pfb,
-                    &cfg,
-                    chain_id.clone(),
-                    &mut account,
-                    context,
-                )
-                .await;
-
-            // if gas limit is not provided, we simulate the transaction
-            // which can also signal that sequence is wrong
-            if let Some(new_sequence) = res.as_ref().err().and_then(extract_sequence_on_mismatch) {
-                account.base.sequence = new_sequence?;
-                continue;
-            }
-
-            let (gas_limit, gas_price) = res?;
-            let fee = (gas_limit as f64 * gas_price).ceil() as u64;
-
-            let tx = sign_tx(
-                pfb.clone(),
-                chain_id.clone(),
-                &account.base,
-                account.pubkey,
-                account.signer,
-                gas_limit,
-                fee,
-            )
-            .await?;
-
-            let blob_tx = RawBlobTx {
-                tx: tx.encode_to_vec(),
-                blobs: blobs.clone(),
-                type_id: BLOB_TX_TYPE_ID.to_string(),
-            }
-            .encode_to_vec();
-
-            let res = self
-                .broadcast_tx_with_account(blob_tx, &cfg, &mut account, context)
-                .await;
-
-            if let Some(new_sequence) = res.as_ref().err().and_then(extract_sequence_on_mismatch) {
-                account.base.sequence = new_sequence?;
-                continue;
-            }
-
-            break res;
-        }
+        self.sign_and_broadcast_with_account(
+            &pfb,
+            Some(blob_tx),
+            chain_id,
+            &cfg,
+            &mut account,
+            context,
+        )
+        .await
     }
 
     async fn sign_and_broadcast_tx(
@@ -931,22 +894,29 @@ impl GrpcClient {
         context: &Context,
     ) -> Result<BroadcastedTx> {
         let ChainState { chain_id, .. } = self.load_chain_state(context).await?;
-
         // lock the account; tx signing and broadcast must be atomic
         // because node requires all transactions to be sequenced by account.sequence
         let mut account = self.lock_account(context).await?;
 
+        self.sign_and_broadcast_with_account(&tx, None, chain_id, &cfg, &mut account, context)
+            .await
+    }
+
+    /// Sign `body` and broadcast it, inside `blob_tx` if one is given.
+    async fn sign_and_broadcast_with_account(
+        &self,
+        body: &RawTxBody,
+        mut blob_tx: Option<RawBlobTx>,
+        chain_id: &Id,
+        cfg: &TxConfig,
+        account: &mut AccountGuard<'_>,
+        context: &Context,
+    ) -> Result<BroadcastedTx> {
         // in case parallel submission failed because of the sequence mismatch,
         // we update the account, resign and broadcast transaction
         loop {
             let res = self
-                .calculate_transaction_gas_params(
-                    &tx,
-                    &cfg,
-                    chain_id.clone(),
-                    &mut account,
-                    context,
-                )
+                .calculate_transaction_gas_params(body, cfg, chain_id.clone(), account, context)
                 .await;
 
             // if gas limit is not provided, we simulate the transaction
@@ -960,7 +930,7 @@ impl GrpcClient {
             let fee = (gas_limit as f64 * gas_price).ceil() as u64;
 
             let tx = sign_tx(
-                tx.clone(),
+                body.clone(),
                 chain_id.clone(),
                 &account.base,
                 account.pubkey,
@@ -968,10 +938,20 @@ impl GrpcClient {
                 gas_limit,
                 fee,
             )
-            .await?;
+            .await?
+            .encode_to_vec();
+
+            // Blobs stay in `blob_tx` across attempts; only the signed tx is replaced.
+            let tx = match &mut blob_tx {
+                Some(blob_tx) => {
+                    blob_tx.tx = tx;
+                    blob_tx.encode_to_vec()
+                }
+                None => tx,
+            };
 
             let res = self
-                .broadcast_tx_with_account(tx.encode_to_vec(), &cfg, &mut account, context)
+                .broadcast_tx_with_account(tx, cfg, account, context)
                 .await;
 
             if let Some(new_sequence) = res.as_ref().err().and_then(extract_sequence_on_mismatch) {
@@ -992,6 +972,7 @@ impl GrpcClient {
     ) -> Result<BroadcastedTx> {
         let sequence = account.base.sequence;
 
+        let tx = Bytes::from(tx);
         let res = self.broadcast_tx_with_cfg(tx.clone(), cfg, context).await;
 
         let hash = match res {
@@ -1014,7 +995,7 @@ impl GrpcClient {
 
     async fn broadcast_tx_with_cfg(
         &self,
-        tx: Vec<u8>,
+        tx: Bytes,
         cfg: &TxConfig,
         context: &Context,
     ) -> Result<TxResponse> {
@@ -1237,6 +1218,38 @@ mod tests {
         new_tx_client, spawn,
     };
     use crate::{Error, TxConfig};
+
+    #[test]
+    fn shared_broadcast_tx_request_matches_generated_encoding() {
+        use bytes::Bytes;
+        use celestia_proto::cosmos::tx::v1beta1::{
+            BroadcastMode as RawBroadcastMode, BroadcastTxRequest,
+        };
+        use prost::Message;
+
+        use super::SharedBroadcastTxRequest;
+
+        for tx_bytes in [Vec::new(), vec![0xA5; 300]] {
+            for mode in [
+                RawBroadcastMode::Unspecified,
+                RawBroadcastMode::Block,
+                RawBroadcastMode::Sync,
+                RawBroadcastMode::Async,
+            ] {
+                let generated = BroadcastTxRequest {
+                    tx_bytes: tx_bytes.clone(),
+                    mode: mode.into(),
+                };
+                let shared = SharedBroadcastTxRequest {
+                    tx_bytes: Bytes::from(tx_bytes.clone()),
+                    mode: mode.into(),
+                };
+
+                assert_eq!(shared.encoded_len(), generated.encoded_len());
+                assert_eq!(shared.encode_to_vec(), generated.encode_to_vec());
+            }
+        }
+    }
 
     #[async_test]
     async fn reject_fibre_blob_submission() {
