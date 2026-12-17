@@ -24,10 +24,15 @@ mod native {
     use jsonrpsee::core::params::BatchRequestBuilder;
     use jsonrpsee::core::traits::ToRpcParams;
     use jsonrpsee::http_client::transport::Error as HttpTransportError;
-    use jsonrpsee::http_client::{HeaderMap, HttpClient, HttpClientBuilder};
+    use jsonrpsee::http_client::{
+        HeaderMap, HttpBackend, HttpClient, HttpClientBuilder, HttpRequest, RpcLogger, RpcService,
+    };
     use jsonrpsee::ws_client::{PingConfig, WsClient, WsClientBuilder};
+    use lumina_utils::failover::record_failed_request;
     use serde::de::DeserializeOwned;
     use tokio::sync::RwLock;
+    use tower::util::MapRequest;
+    use tower::{Layer, ServiceBuilder};
     use tracing::{debug, warn};
 
     use crate::Error;
@@ -37,10 +42,19 @@ mod native {
     const HTTP_TCP_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
     const HTTP_TCP_KEEPALIVE_RETRIES: u32 = 3;
 
+    // jsonrpsee applies its timeout outside the HTTP middleware. Scope the ID to
+    // the call so the timeout log and the outgoing header share the same value.
+    tokio::task_local! {
+        static CLIENT_REQUEST_ID: u64;
+    }
+
+    type RequestIdService = MapRequest<HttpBackend, fn(HttpRequest) -> HttpRequest>;
+    type RpcHttpClient = HttpClient<RpcLogger<RpcService<RequestIdService>>>;
+
     /// Json RPC client.
     pub enum Client {
         /// A client using 'http\[s\]' protocol.
-        Http(HttpReconnectClient<HttpClient>),
+        Http(HttpReconnectClient<RpcHttpClient>),
         /// A client using 'ws\[s\]' protocol.
         Ws(WsReconnectClient<WsClient>),
     }
@@ -287,13 +301,24 @@ mod native {
             self.lock_inner().clone()
         }
 
-        /// Checks the result of a call made on `used` and replaces that
-        /// client if the error means its connection may be stuck.
-        fn check<T>(&self, used: &Arc<C>, res: Result<T, ClientError>) -> Result<T, ClientError> {
-            if let Err(err) = &res
-                && should_reconnect_http(err)
-            {
-                self.reconnect(used, err);
+        async fn call<T>(
+            &self,
+            used: &Arc<C>,
+            method: &str,
+            call: impl Future<Output = Result<T, ClientError>>,
+        ) -> Result<T, ClientError> {
+            let client_request_id = rand::random::<u64>();
+            debug!(method, %client_request_id, "sending HTTP RPC");
+            let res = CLIENT_REQUEST_ID.scope(client_request_id, call).await;
+            if let Err(err) = &res {
+                if matches!(err, ClientError::RequestTimeout | ClientError::Transport(_))
+                    && !record_failed_request(method, client_request_id)
+                {
+                    warn!(method, %client_request_id, error = %err, "HTTP RPC failed");
+                }
+                if should_reconnect_http(err) {
+                    self.reconnect(used, err);
+                }
             }
             res
         }
@@ -331,8 +356,8 @@ mod native {
             Params: ToRpcParams + Send,
         {
             let inner = self.current();
-            let res = inner.notification(method, params).await;
-            self.check(&inner, res)
+            self.call(&inner, method, inner.notification(method, params))
+                .await
         }
 
         async fn request<R, Params>(&self, method: &str, params: Params) -> Result<R, ClientError>
@@ -341,8 +366,8 @@ mod native {
             Params: ToRpcParams + Send,
         {
             let inner = self.current();
-            let res = inner.request(method, params).await;
-            self.check(&inner, res)
+            self.call(&inner, method, inner.request(method, params))
+                .await
         }
     }
 
@@ -388,7 +413,7 @@ mod native {
         auth_token: Option<&str>,
         connect_timeout: Option<Duration>,
         request_timeout: Option<Duration>,
-    ) -> Result<HttpClientBuilder, Error> {
+    ) -> Result<HttpClientBuilder<impl Layer<HttpBackend, Service = RequestIdService>>, Error> {
         let headers = build_headers(auth_token)?;
         // TCP keepalive covers idle pooled connections. A NAT or load balancer
         // can drop an idle flow without a reset (for example, AWS NLB after
@@ -413,7 +438,15 @@ mod native {
         if let Some(timeout) = connect_timeout {
             builder = builder.connect_timeout(timeout);
         }
-        Ok(builder)
+        let middleware = ServiceBuilder::new().map_request(set_request_id as fn(_) -> _);
+        Ok(builder.set_http_middleware(middleware))
+    }
+
+    fn set_request_id(mut request: HttpRequest) -> HttpRequest {
+        request
+            .headers_mut()
+            .insert("x-client-request-id", CLIENT_REQUEST_ID.get().into());
+        request
     }
 
     async fn build_ws_client(
@@ -474,8 +507,9 @@ mod native {
                     // Inlined like the `Ws` arm below: an `async fn` helper
                     // returning `BatchResponse<'a, _>` hits rust-lang/rust#100013.
                     let inner = client.current();
-                    let res = inner.batch_request(batch).await;
-                    client.check(&inner, res)
+                    client
+                        .call(&inner, "batch", inner.batch_request(batch))
+                        .await
                 }
                 Client::Ws(client) => {
                     let inner = client.get_inner().await?;
@@ -1041,7 +1075,7 @@ mod native {
             let tls_config = server.client_tls_config();
             let url = server.url().to_owned();
             // Same as `Client::new`, but trusts the test server's certificate.
-            let build: HttpBuildFn<HttpClient> = Box::new(move || {
+            let build: HttpBuildFn<_> = Box::new(move || {
                 let builder = http_client_builder(None, None, Some(Duration::from_millis(500)))?
                     .with_custom_cert_store(tls_config.clone());
                 Ok(builder.build(&url)?)
@@ -1052,10 +1086,12 @@ mod native {
             let res = client.request::<u64, _>("test", Vec::<u8>::new()).await;
             assert!(matches!(res, Err(ClientError::RequestTimeout)));
 
-            // Retries go over one new connection.
+            // Retries share one new connection but have distinct request IDs.
+            let mut ids = std::collections::HashSet::new();
             for _ in 0..4 {
-                let res = client.request::<u64, _>("test", Vec::<u8>::new()).await;
-                assert_eq!(res.unwrap(), 7);
+                let id: String = client.request("test", Vec::<u8>::new()).await.unwrap();
+                assert!(!id.is_empty());
+                assert!(ids.insert(id), "reused a client request ID");
             }
             assert_eq!(server.connections(), 2);
             // Both connections used HTTP/2, like the production failure.
@@ -1177,11 +1213,16 @@ mod native {
             }
         }
 
-        /// Answers any JSON-RPC request with result `7`.
+        /// Echo the client request ID from the HTTP header.
         async fn answer(req: Request<Incoming>) -> Result<Response<Full<Bytes>>, Infallible> {
-            let body = req.into_body().collect().await.unwrap().to_bytes();
+            let (parts, body) = req.into_parts();
+            let id = parts
+                .headers
+                .get("x-client-request-id")
+                .and_then(|v| v.to_str().ok());
+            let body = body.collect().await.unwrap().to_bytes();
             let req: serde_json::Value = serde_json::from_slice(&body).unwrap();
-            let resp = serde_json::json!({ "jsonrpc": "2.0", "id": req["id"], "result": 7 });
+            let resp = serde_json::json!({ "jsonrpc": "2.0", "id": req["id"], "result": id });
             Ok(Response::builder()
                 .header("content-type", "application/json")
                 .body(Full::new(Bytes::from(resp.to_string())))

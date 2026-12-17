@@ -887,7 +887,9 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "tokio-rustls",
+ "tower",
  "tracing",
+ "tracing-subscriber",
  "wasm-bindgen-test",
  "web-sys",
 ]
