@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.3.1...celestia-rpc-v1.4.0) - 2026-12-17
+
+### Added
+
+- Correlate HTTP timeouts with proxy logs by request ID ([#1214](https://github.com/celestiaorg/lumina/pull/1214))
+
 ## [1.3.1](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.3.0...celestia-rpc-v1.3.1) - 2026-12-02
 
 ### Fixed
