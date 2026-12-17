@@ -38,7 +38,7 @@ impl HeaderApi {
     /// Returns the header at the given height, if it is
     /// currently available.
     pub async fn get_by_height(&self, height: u64) -> Result<ExtendedHeader> {
-        Ok(self.inner.rpc.header_get_by_height(height).await?)
+        self.inner.get_header_validated(height).await
     }
 
     /// Returns the given range headers from the node and verifies that they

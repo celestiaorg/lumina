@@ -756,7 +756,7 @@ impl<'de> Deserialize<'de> for ExtendedHeader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::{invalidate, unverify};
+    use crate::test_utils::{generate_dummy_eds, invalidate, unverify};
 
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -796,7 +796,21 @@ mod tests {
         serde_json::from_str(s).unwrap()
     }
 
-    fn with_bad_signature(mut eh: ExtendedHeader) -> ExtendedHeader {
+    fn assert_decode_rejected(eh: ExtendedHeader) {
+        let expected = eh.validate().unwrap_err().to_string();
+
+        let json = serde_json::to_string(&eh).unwrap();
+        let err = serde_json::from_str::<ExtendedHeader>(&json).unwrap_err();
+        assert!(err.to_string().contains(&expected), "JSON: {err}");
+
+        let bytes = eh.encode_vec();
+        let err = ExtendedHeader::decode(bytes.as_slice()).unwrap_err();
+        assert!(err.to_string().contains(&expected), "protobuf: {err}");
+    }
+
+    #[test]
+    fn decode_rejects_bad_signature() {
+        let mut eh = sample_eh_chain_1_block_27();
         let tendermint::block::CommitSig::BlockIdFlagCommit { timestamp, .. } =
             &mut eh.commit.signatures[0]
         else {
@@ -806,78 +820,17 @@ mod tests {
         *timestamp = timestamp
             .checked_add(std::time::Duration::from_secs(1))
             .unwrap();
-        eh
-    }
 
-    fn with_dah_mismatch(mut eh: ExtendedHeader) -> ExtendedHeader {
-        invalidate(&mut eh);
-        eh
-    }
-
-    fn json_roundtrip_error(eh: &ExtendedHeader) -> String {
-        let json = serde_json::to_string(eh).unwrap();
-        serde_json::from_str::<ExtendedHeader>(&json)
-            .unwrap_err()
-            .to_string()
-    }
-
-    fn protobuf_roundtrip_error(eh: &ExtendedHeader) -> String {
-        let bytes = eh.clone().encode_vec();
-        ExtendedHeader::decode(bytes.as_slice())
-            .unwrap_err()
-            .to_string()
+        assert_decode_rejected(eh);
     }
 
     #[test]
-    fn json_deserialize_rejects_bad_signature() {
-        let eh = with_bad_signature(sample_eh_chain_1_block_27());
-        let validation_error = eh.validate().unwrap_err().to_string();
+    fn decode_rejects_dah_mismatch() {
+        let mut eh = sample_eh_chain_1_block_27();
+        eh.dah = DataAvailabilityHeader::from_eds(&generate_dummy_eds(4));
+        eh.dah.validate_basic().unwrap();
 
-        let error = json_roundtrip_error(&eh);
-
-        assert!(
-            error.contains(&validation_error),
-            "deserialization must fail with the validation error, got: {error}"
-        );
-    }
-
-    #[test]
-    fn json_deserialize_rejects_dah_mismatch() {
-        let eh = with_dah_mismatch(sample_eh_chain_1_block_27());
-        let validation_error = eh.validate().unwrap_err().to_string();
-
-        let error = json_roundtrip_error(&eh);
-
-        assert!(
-            error.contains(&validation_error),
-            "deserialization must fail with the validation error, got: {error}"
-        );
-    }
-
-    #[test]
-    fn protobuf_decode_rejects_bad_signature() {
-        let eh = with_bad_signature(sample_eh_chain_1_block_27());
-        let validation_error = eh.validate().unwrap_err().to_string();
-
-        let error = protobuf_roundtrip_error(&eh);
-
-        assert!(
-            error.contains(&validation_error),
-            "decoding must fail with the validation error, got: {error}"
-        );
-    }
-
-    #[test]
-    fn protobuf_decode_rejects_dah_mismatch() {
-        let eh = with_dah_mismatch(sample_eh_chain_1_block_27());
-        let validation_error = eh.validate().unwrap_err().to_string();
-
-        let error = protobuf_roundtrip_error(&eh);
-
-        assert!(
-            error.contains(&validation_error),
-            "decoding must fail with the validation error, got: {error}"
-        );
+        assert_decode_rejected(eh);
     }
 
     #[test]
