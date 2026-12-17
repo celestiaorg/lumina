@@ -332,6 +332,32 @@ mod tests {
         client.header_network_head().await.unwrap_err();
     }
 
+    #[tokio::test]
+    async fn http_failover_warns_once_per_attempt() {
+        use std::sync::Mutex;
+        use tracing_subscriber::fmt::MakeWriter;
+
+        static LOG: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::WARN)
+            .with_ansi(false)
+            .with_writer(|| LOG.make_writer())
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+        let urls = ["http://localhost:19999", "http://localhost:19998"];
+        let client = failover_client(urls.map(RpcEndpoint::new).into());
+        client.header_network_head().await.unwrap_err();
+
+        let log = String::from_utf8(std::mem::take(&mut *LOG.lock().unwrap())).unwrap();
+        let warnings: Vec<_> = log.lines().collect();
+        assert_eq!(warnings.len(), urls.len(), "{log}");
+        for (warning, url) in warnings.iter().zip(urls) {
+            assert!(warning.contains(&format!("failover: endpoint {url} network error:")));
+            assert!(warning.contains("header.NetworkHead"));
+            assert!(warning.contains("client_request_id="));
+        }
+    }
+
     /// The live node's `host:port`, derived from [`celestia_rpc_url`].
     fn celestia_rpc_host_port() -> String {
         celestia_rpc_url()
