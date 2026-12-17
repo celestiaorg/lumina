@@ -67,6 +67,10 @@ impl ValidatorSetExt for Set {
         let voting_power_needed =
             TrustLevelRatio::new(2, 3).voting_power_needed(self.total_voting_power())?;
 
+        // Signatures that the sequential check would verify, in order, and whether it
+        // would then stop at a commit without a signature.
+        let mut to_verify = Vec::new();
+        let mut missing_signature = false;
         for (idx, (validator, commit_sig)) in self
             .validators()
             .iter()
@@ -79,18 +83,35 @@ impl ValidatorSetExt for Set {
                     ..
                 } => sig,
                 CommitSig::BlockIdFlagCommit { .. } => {
-                    bail_verification!("No signature in CommitSig");
+                    missing_signature = true;
+                    break;
                 }
                 // not commiting for the block
                 _ => continue,
             };
-            let vote_sign = commit.vote_sign_bytes(chain_id, idx)?;
-            validator.verify_signature::<Verifier>(&vote_sign, signature)?;
+            to_verify.push((idx, validator.clone(), signature.clone()));
 
             tallied_voting_power += validator.power();
             if tallied_voting_power > voting_power_needed {
-                return Ok(());
+                break;
             }
+        }
+
+        let (commit, chain_id) = (commit.clone(), chain_id.clone());
+        crate::parallel::try_for_each(
+            to_verify,
+            move |(idx, validator, signature)| -> Result<()> {
+                let vote_sign = commit.vote_sign_bytes(&chain_id, *idx)?;
+                validator.verify_signature::<Verifier>(&vote_sign, signature)?;
+                Ok(())
+            },
+        )?;
+
+        if missing_signature {
+            bail_verification!("No signature in CommitSig");
+        }
+        if tallied_voting_power > voting_power_needed {
+            return Ok(());
         }
 
         Err(VerificationError::NotEnoughVotingPower(

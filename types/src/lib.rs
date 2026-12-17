@@ -18,6 +18,7 @@ pub mod hash;
 mod merkle_proof;
 pub mod namespace_data;
 pub mod nmt;
+mod parallel;
 pub mod row;
 pub mod row_namespace_data;
 pub mod sample;
