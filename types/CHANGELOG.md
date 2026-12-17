@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- Bad encoding fraud proof support is removed ([#1154](https://github.com/celestiaorg/lumina/pull/1154)). celestia-node does not use fraud proofs anymore. Removed: the `fraud_proof` module (`FraudProof`, `BadEncodingFraudProof`, `RawFraudProof`, `Proof`, `ProofType`), `Error::UnsupportedFraudProofType` (also in `UniffiError`) and `test_utils::corrupt_eds`.
+- `ErrorCode` has new variants: `Internal`, `Unknown`, `ShareVersionMismatch`, `TxExceedsMaxSize`, `TxExceedsMaxSDKMessages`, `NonPFBIndexWrapper`, `MultiMsgIndexWrapper`, `InvalidPayForFibreTx` and `NonCanonicalBlobTx` ([#1147](https://github.com/celestiaorg/lumina/pull/1147), [#1156](https://github.com/celestiaorg/lumina/pull/1156)). A `match` on `ErrorCode` without a wildcard arm does not compile anymore. This also applies to exhaustive `when` and `switch` on `ErrorCode` in the Kotlin, Swift and JavaScript bindings.
+- `impl TryFrom<u32> for ErrorCode` is removed ([#1156](https://github.com/celestiaorg/lumina/pull/1156)). Use `ErrorCode::from_abci(codespace, code)`. ABCI codes are unique only in their codespace, so a code from an unexpected codespace now decodes to `ErrorCode::Unknown`. Before, it decoded to an unrelated variant, or the conversion of the whole `TxResponse` failed.
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-types-v1.2.0...celestia-types-v1.3.0) - 2026-10-05
 
 ### Fixed

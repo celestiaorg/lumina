@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- `Network::Mocha` now targets the `mocha-5` network, because `mocha-4` was shut down ([#1207](https://github.com/celestiaorg/lumina/pull/1207)). `Network::Mocha.id()` returns `"mocha-5"`, the bootnodes changed, and `"mocha-4"` does not parse as a `Network` anymore. Stores named after the network id start empty.
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/lumina-node-v1.2.0...lumina-node-v1.3.0) - 2026-10-05
 
 ### Fixed

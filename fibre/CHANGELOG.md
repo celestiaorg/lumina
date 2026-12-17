@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- On native targets, `celestia-fibre` now needs a rustls crypto provider feature ([#1155](https://github.com/celestiaorg/lumina/pull/1155)). The default `tls-ring` feature keeps the old behaviour. If you use `default-features = false`, also enable `tls-ring` or `tls-aws-lc`. Otherwise the build fails.
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-fibre-v1.2.0...celestia-fibre-v1.3.0) - 2026-10-05
 
 ### Other

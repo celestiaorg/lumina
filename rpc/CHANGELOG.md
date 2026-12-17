@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- Bad encoding fraud proof support is removed ([#1154](https://github.com/celestiaorg/lumina/pull/1154)). celestia-node does not use fraud proofs anymore. Removed: the `fraud` module and the `FraudClient`, `FraudServer`, `FraudRpcServer` and `FraudSubscriptionRpcServer` traits, also from the crate root and `prelude`.
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.2.0...celestia-rpc-v1.3.0) - 2026-10-05
 
 ### Added

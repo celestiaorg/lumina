@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- Bad encoding fraud proof support is removed ([#1154](https://github.com/celestiaorg/lumina/pull/1154)). celestia-node does not use fraud proofs anymore. Removed: `Client::fraud()`, `api::FraudApi` and the `api::fraud` module.
+- `ErrorCode` from `celestia-types` has new variants, and `TryFrom<u32>` is replaced by `ErrorCode::from_abci` ([#1147](https://github.com/celestiaorg/lumina/pull/1147), [#1156](https://github.com/celestiaorg/lumina/pull/1156)). Code that matches on `TxResponse::code` without a wildcard arm must add one. See the `celestia-types` changelog.
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-client-v1.2.0...celestia-client-v1.3.0) - 2026-10-05
 
 ### Added

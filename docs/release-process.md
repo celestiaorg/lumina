@@ -22,6 +22,16 @@ After the initial `1.0.0-rc.1` release, the flow is:
 2. Merging these PRs triggers publication of the new RC.
 3. To move from RC to a stable release (e.g. `1.0.0`), manually update the version in `[workspace.package]` and `[workspace.dependencies]` in the root `Cargo.toml` to the desired version in one of these release PRs before merging.
 
+### Choosing the version
+
+release-plz picks the next version from the commits since the last release and from [cargo-semver-checks](https://github.com/obi1kenobi/cargo-semver-checks). A commit marked as breaking (`!`) or a breaking API change gives a major bump. All crates share one version, so one breaking change in any crate bumps all of them.
+
+To release another version, set the **version** input when you dispatch **Prepare Release** (e.g. `1.5.0`). After release-plz opens the release PR, the workflow runs `tools/set-release-version.sh`. The script changes the workspace version, the `=x.y.z` pins of the workspace crates, `Cargo.lock` and the new changelog headings, and the workflow commits the result to the release PR. Then the npm job uses that version.
+
+If you release a minor or patch version that has breaking changes, write them in a `### ⚠️ Breaking changes` section under `## [Unreleased]` in the changelog of each affected crate before you dispatch the workflow. release-plz keeps that section in the new version's changelog, which also becomes the GitHub release notes.
+
+If you dispatch **Prepare Release** again while the release PR is open, release-plz sets its own version again, so give the **version** input again.
+
 ## Unified Workspace Versioning
 
 All crates in the workspace share a single version, defined once in the root `Cargo.toml`:
