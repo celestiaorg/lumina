@@ -104,7 +104,7 @@ jobs:
       run: |
         cargo clippy --all-targets --manifest-path types/fuzz/Cargo.toml -- -D warnings --no-deps
         cargo clippy --all-targets --manifest-path rsema1d/fuzz/Cargo.toml -- -D warnings --no-deps
-        cargo clippy --all-targets --locked --manifest-path leopard-codec/fuzz/Cargo.toml -- -D warnings --no-deps
+        cargo clippy --all-targets --manifest-path leopard-codec/fuzz/Cargo.toml -- -D warnings --no-deps
 
 
   test:

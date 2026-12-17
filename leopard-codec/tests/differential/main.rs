@@ -3,7 +3,7 @@
 use proptest::{collection, option, prop_oneof, sample, strategy::Strategy};
 use test_strategy::proptest;
 
-use check::{check, Input};
+use check::{Input, check};
 
 mod check;
 

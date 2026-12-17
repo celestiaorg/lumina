@@ -1,7 +1,7 @@
 use std::array;
 use std::sync::LazyLock;
 
-use crate::{add_mod, fwht, mul_log, Gf8, BITS, MODULUS, ORDER};
+use crate::{BITS, MODULUS, ORDER, add_mod, fwht, mul_log};
 
 include!(concat!(env!("OUT_DIR"), "/table.rs"));
 
@@ -19,12 +19,6 @@ pub fn log(x: u8) -> u8 {
 pub fn exp(x: u8) -> u8 {
     // SAFETY: it has the size of ORDER, so u8 must be in bounds
     unsafe { *EXP.get_unchecked(x as usize) }
-}
-
-#[inline]
-pub fn mul(x: u8, y: u8) -> u8 {
-    // SAFETY: it has the sizes of ORDER, so u8 must be in bounds
-    unsafe { *MUL.get_unchecked(y as usize).get_unchecked(x as usize) }
 }
 
 fn init_fft_skew_table() -> [u8; MODULUS as usize] {
@@ -68,7 +62,7 @@ fn init_log_walsh_table() -> [u8; ORDER] {
         *log_walsh = log;
     }
 
-    fwht::<Gf8>(&mut log_walsh, ORDER);
+    fwht(&mut log_walsh, ORDER, ORDER);
 
     log_walsh
 }
@@ -106,7 +100,7 @@ mod tests {
         for b in 1..=u8::MAX {
             for a in 0..=u8::MAX {
                 assert_eq!(
-                    to_poly(mul(a, log(b))),
+                    to_poly(mul_log(a, log(b))),
                     poly_mul(to_poly(a), to_poly(b)),
                     "{a} * {b}"
                 );
@@ -212,20 +206,6 @@ mod tests {
 
         for (walsh, expected) in LOG_WALSH.iter().zip(expected.iter()) {
             assert_eq!(walsh, expected);
-        }
-    }
-
-    #[test]
-    fn mul_lookup_table() {
-        let expected: [[u8; ORDER]; ORDER] = include!("../test_data/expected_mul_lut.rs");
-
-        assert_eq!(MUL.len(), expected.len());
-
-        for (mul_row, expected_row) in MUL.iter().zip(expected.iter()) {
-            assert_eq!(mul_row.len(), expected.len());
-            for (mul, expected) in mul_row.iter().zip(expected_row.iter()) {
-                assert_eq!(mul, expected);
-            }
         }
     }
 }
