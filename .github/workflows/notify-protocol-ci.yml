@@ -1,0 +1,39 @@
+name: Notify protocol-ci on failure
+
+# Posts a message to the #protocol-ci Slack channel when a CI workflow fails on
+# main (post-merge) or on a scheduled run. A single workflow_run-triggered file
+# watches several workflows so we don't have to add a notify job to each one.
+# The repo name is included in the message so #protocol-ci can aggregate
+# failures from lumina alongside celestia-app, celestia-core, and celestia-node.
+on:
+  workflow_run:
+    workflows:
+      - "CI"
+      - "Fuzz"
+    types:
+      - completed
+    branches:
+      - main
+
+# The notifier only calls an external Slack webhook; it needs no GITHUB_TOKEN
+# scopes.
+permissions: {}
+
+jobs:
+  notify:
+    name: Notify Slack
+    runs-on: ubuntu-latest
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'failure' &&
+          (github.event.workflow_run.event == 'push' ||
+           github.event.workflow_run.event == 'schedule') }}
+    steps:
+      - name: Slack Notification
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        with:
+          webhook: ${{ secrets.PROTOCOL_CI_SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            {
+              "text": "${{ github.repository }} | ${{ github.event.workflow_run.name }} failed on ${{ github.event.workflow_run.head_branch }} (${{ github.event.workflow_run.head_sha }} by ${{ github.event.workflow_run.head_commit.author.name }}): ${{ github.event.workflow_run.html_url }}"
+            }
