@@ -4,7 +4,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use nmt_rs::{
-    simple_merkle::{db::MemDb, proof::Proof, tree::MerkleHash},
+    simple_merkle::{proof::Proof, tree::MerkleHash},
     CelestiaNmt, NamespaceId, NamespaceMerkleHasher, NamespaceMerkleTree, NamespaceProof,
     NamespacedHash, NamespacedSha2Hasher,
 };
@@ -12,7 +12,7 @@ use serde_json::Value;
 
 const NS: usize = 8;
 type Hasher = NamespacedSha2Hasher<NS>;
-type Tree = NamespaceMerkleTree<MemDb<NamespacedHash<NS>>, Hasher, NS>;
+type Tree = NamespaceMerkleTree<Hasher, NS>;
 
 fn fixture(name: &str) -> Value {
     let path = format!("{}/tests/fixtures/go/{name}", env!("CARGO_MANIFEST_DIR"));

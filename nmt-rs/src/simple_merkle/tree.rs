@@ -1,10 +1,8 @@
-use super::db::{LeafWithHash, PreimageDb};
+use super::db::LeafWithHash;
 use super::error::RangeProofError;
 use super::proof::Proof;
 use super::utils::{compute_num_left_siblings, compute_tree_size};
-use crate::maybestd::{
-    boxed::Box, fmt::Debug, hash::Hash, marker::PhantomData, mem, ops::Range, vec::Vec,
-};
+use crate::maybestd::{boxed::Box, fmt::Debug, mem, ops::Range, vec::Vec};
 
 /// Manually implement the method we need from #[feature(slice_take)] to
 /// allow building with stable;
@@ -50,9 +48,8 @@ struct ProofNarrowingParams<'a, M: MerkleHash> {
 
 /// Implements an RFC 6962 compatible merkle tree.
 ///
-/// Inner node hashes are cached in memory when the root is computed. The `Db` type parameter is
-/// kept for API compatibility and is no longer used to store preimages.
-pub struct MerkleTree<Db, M>
+/// Inner node hashes are cached in memory when the root is computed.
+pub struct MerkleTree<M>
 where
     M: MerkleHash,
 {
@@ -62,12 +59,9 @@ where
     root: Option<M::Output>,
     visitor: BoxedVisitor<M>,
     hasher: M,
-    _db: PhantomData<Db>,
 }
 
-impl<Db: PreimageDb<<M as MerkleHash>::Output>, M: MerkleHash + Default> Default
-    for MerkleTree<Db, M>
-{
+impl<M: MerkleHash + Default> Default for MerkleTree<M> {
     fn default() -> Self {
         Self {
             leaves: Default::default(),
@@ -75,91 +69,43 @@ impl<Db: PreimageDb<<M as MerkleHash>::Output>, M: MerkleHash + Default> Default
             root: Default::default(),
             visitor: Box::new(|_| {}),
             hasher: Default::default(),
-            _db: PhantomData,
         }
     }
 }
 
 /// A trait for hashing data into a merkle tree
 pub trait MerkleHash {
-    // --- no-std
     /// The output of this hasher.
-    #[cfg(all(not(feature = "serde"), not(feature = "borsh"), not(feature = "std")))]
-    type Output: Debug + PartialEq + Eq + Clone + Default + Hash;
+    #[cfg(all(not(feature = "serde"), not(feature = "borsh")))]
+    type Output: Debug + PartialEq + Eq + Clone + Default;
 
     /// The output of this hasher.
-    #[cfg(all(feature = "serde", not(feature = "borsh"), not(feature = "std")))]
+    #[cfg(all(feature = "serde", not(feature = "borsh")))]
     type Output: Debug
         + PartialEq
         + Eq
         + Clone
         + Default
-        + Hash
         + serde::Serialize
         + serde::de::DeserializeOwned;
 
     /// The output of this hasher.
-    #[cfg(all(feature = "borsh", not(feature = "serde"), not(feature = "std")))]
+    #[cfg(all(feature = "borsh", not(feature = "serde")))]
     type Output: Debug
         + PartialEq
         + Eq
         + Clone
         + Default
-        + Hash
         + borsh::BorshSerialize
         + borsh::BorshDeserialize;
 
     /// The output of this hasher.
-    #[cfg(all(feature = "borsh", feature = "serde", not(feature = "std")))]
+    #[cfg(all(feature = "borsh", feature = "serde"))]
     type Output: Debug
         + PartialEq
         + Eq
         + Clone
         + Default
-        + Hash
-        + borsh::BorshSerialize
-        + borsh::BorshDeserialize
-        + serde::Serialize
-        + serde::de::DeserializeOwned;
-
-    // --- std
-    /// The output of this hasher.
-    #[cfg(all(not(feature = "serde"), not(feature = "borsh"), feature = "std"))]
-    type Output: Debug + PartialEq + Eq + Clone + Default + Hash + Ord;
-
-    /// The output of this hasher.
-    #[cfg(all(feature = "serde", not(feature = "borsh"), feature = "std"))]
-    type Output: Debug
-        + PartialEq
-        + Eq
-        + Clone
-        + Default
-        + Hash
-        + Ord
-        + serde::Serialize
-        + serde::de::DeserializeOwned;
-
-    /// The output of this hasher.
-    #[cfg(all(not(feature = "serde"), feature = "borsh", feature = "std"))]
-    type Output: Debug
-        + PartialEq
-        + Eq
-        + Clone
-        + Default
-        + Hash
-        + Ord
-        + borsh::BorshSerialize
-        + borsh::BorshDeserialize;
-
-    /// The output of this hasher.
-    #[cfg(all(feature = "serde", feature = "borsh", feature = "std"))]
-    type Output: Debug
-        + PartialEq
-        + Eq
-        + Clone
-        + Default
-        + Hash
-        + Ord
         + serde::Serialize
         + serde::de::DeserializeOwned
         + borsh::BorshSerialize
@@ -184,9 +130,8 @@ pub trait MerkleHash {
     }
 }
 
-impl<Db, M> MerkleTree<Db, M>
+impl<M> MerkleTree<M>
 where
-    Db: PreimageDb<M::Output>,
     M: MerkleHash + Default,
 {
     /// Constructs an empty merkle tree with a default hasher
@@ -195,9 +140,8 @@ where
     }
 }
 
-impl<Db, M> MerkleTree<Db, M>
+impl<M> MerkleTree<M>
 where
-    Db: PreimageDb<M::Output>,
     M: MerkleHash,
 {
     /// Constructs an empty merkle tree with the given hasher
@@ -208,7 +152,6 @@ where
             root: Some(M::EMPTY_ROOT),
             visitor: Box::new(|_| {}),
             hasher,
-            _db: PhantomData,
         }
     }
 
@@ -797,9 +740,9 @@ fn next_smaller_po2(int: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{simple_merkle::db::MemDb, TmSha2Hasher};
+    use crate::TmSha2Hasher;
 
-    type TmTree = MerkleTree<MemDb<[u8; 32]>, TmSha2Hasher>;
+    type TmTree = MerkleTree<TmSha2Hasher>;
 
     fn recompute_root(tree: &TmTree, range: Range<usize>) -> [u8; 32] {
         if range.len() == 1 {

@@ -22,25 +22,18 @@ mod maybestd {
     #[cfg(all(not(feature = "std"), feature = "serde"))]
     pub use alloc::{format, string};
     #[cfg(not(feature = "std"))]
-    pub use core::{cmp, fmt, hash, marker, mem, ops};
+    pub use core::{cmp, fmt, marker, mem, ops};
     #[cfg(feature = "std")]
-    pub use std::{boxed, cmp, fmt, hash, marker, mem, ops, vec};
+    pub use std::{boxed, cmp, fmt, marker, mem, ops, vec};
     #[cfg(all(feature = "std", feature = "serde"))]
     pub use std::{format, string};
-
-    pub mod hash_or_btree_map {
-        #[cfg(not(feature = "std"))]
-        pub use alloc::collections::btree_map::BTreeMap as Map;
-        #[cfg(feature = "std")]
-        pub use std::collections::hash_map::HashMap as Map;
-    }
 }
 
 use crate::maybestd::{ops::Range, vec::Vec};
 
 pub use nmt_proof::NamespaceProof;
 use simple_merkle::{
-    db::{LeafWithHash, MemDb, PreimageDb},
+    db::LeafWithHash,
     error::RangeProofError,
     proof::Proof,
     tree::{MerkleHash, MerkleTree},
@@ -53,17 +46,13 @@ pub use namespaced_hash::*;
 mod tendermint_hash;
 pub use tendermint_hash::*;
 
-// pub mod db;
 pub mod nmt_proof;
 pub mod simple_merkle;
 
 const CELESTIA_NS_ID_SIZE: usize = 29;
 /// A namespaced merkle tree as used in Celestia. Uses a sha256 hasher and 29 byte namespace IDs.
-pub type CelestiaNmt = NamespaceMerkleTree<
-    MemDb<NamespacedHash<CELESTIA_NS_ID_SIZE>>,
-    NamespacedSha2Hasher<CELESTIA_NS_ID_SIZE>,
-    CELESTIA_NS_ID_SIZE,
->;
+pub type CelestiaNmt =
+    NamespaceMerkleTree<NamespacedSha2Hasher<CELESTIA_NS_ID_SIZE>, CELESTIA_NS_ID_SIZE>;
 
 /// Checks, for each side of a range, whether the proof shows that no leaf of the range's boundary namespace lies
 /// beyond it. Must only be called after the range proof has been verified: verification ensures `siblings`
@@ -83,16 +72,15 @@ fn check_proof_completeness<const NS_ID_SIZE: usize>(
 }
 
 /// A namespaced merkle tree, implemented as a wrapper around a simple merkle tree.
-pub struct NamespaceMerkleTree<Db, M: MerkleHash, const NS_ID_SIZE: usize> {
+pub struct NamespaceMerkleTree<M: MerkleHash, const NS_ID_SIZE: usize> {
     /// Each namespace in the tree with the index of its first leaf, in namespace order.
     namespace_starts: Vec<(NamespaceId<NS_ID_SIZE>, usize)>,
     highest_ns: NamespaceId<NS_ID_SIZE>,
-    inner: MerkleTree<Db, M>,
+    inner: MerkleTree<M>,
 }
 
-impl<Db, M, const NS_ID_SIZE: usize> NamespaceMerkleTree<Db, M, NS_ID_SIZE>
+impl<M, const NS_ID_SIZE: usize> NamespaceMerkleTree<M, NS_ID_SIZE>
 where
-    Db: PreimageDb<M::Output>,
     M: NamespaceMerkleHasher<NS_ID_SIZE, Output = NamespacedHash<NS_ID_SIZE>> + Default,
 {
     /// Creates a new tree with the default hasher
@@ -101,9 +89,8 @@ where
     }
 }
 
-impl<Db, M, const NS_ID_SIZE: usize> NamespaceMerkleTree<Db, M, NS_ID_SIZE>
+impl<M, const NS_ID_SIZE: usize> NamespaceMerkleTree<M, NS_ID_SIZE>
 where
-    Db: PreimageDb<M::Output>,
     M: NamespaceMerkleHasher<NS_ID_SIZE, Output = NamespacedHash<NS_ID_SIZE>>,
 {
     /// Creates a new nmt with the provided hasher
@@ -111,7 +98,7 @@ where
         Self {
             namespace_starts: Default::default(),
             highest_ns: NamespaceId([0u8; NS_ID_SIZE]),
-            inner: MerkleTree::<Db, M>::with_hasher(hasher),
+            inner: MerkleTree::<M>::with_hasher(hasher),
         }
     }
 
@@ -411,9 +398,8 @@ where
     }
 }
 
-impl<Db, M, const NS_ID_SIZE: usize> Default for NamespaceMerkleTree<Db, M, NS_ID_SIZE>
+impl<M, const NS_ID_SIZE: usize> Default for NamespaceMerkleTree<M, NS_ID_SIZE>
 where
-    Db: PreimageDb<M::Output>,
     M: MerkleHash + Default,
 {
     fn default() -> Self {
@@ -464,17 +450,13 @@ mod tests {
     use crate::{
         namespaced_hash::{NamespaceId, NamespacedSha2Hasher},
         nmt_proof::NamespaceProof,
-        simple_merkle::db::MemDb,
         simple_merkle::proof::Proof,
         NamespaceMerkleTree, NamespacedHash, RangeCompleteness, RangeProofType,
         CELESTIA_NS_ID_SIZE,
     };
 
-    type DefaultNmt<const NS_ID_SIZE: usize> = NamespaceMerkleTree<
-        MemDb<NamespacedHash<NS_ID_SIZE>>,
-        NamespacedSha2Hasher<NS_ID_SIZE>,
-        NS_ID_SIZE,
-    >;
+    type DefaultNmt<const NS_ID_SIZE: usize> =
+        NamespaceMerkleTree<NamespacedSha2Hasher<NS_ID_SIZE>, NS_ID_SIZE>;
 
     fn ns_id_from_u64<const NS_ID_SIZE: usize>(val: u64) -> NamespaceId<NS_ID_SIZE> {
         // make sure the namespace id can hold the provided value
@@ -978,11 +960,9 @@ mod tests {
     fn test_range_completeness_of_max_namespace_when_not_ignored() {
         let max = u64::MAX;
         let namespace = ns_id_from_u64(max);
-        let mut tree = NamespaceMerkleTree::<
-            MemDb<NamespacedHash<8>>,
-            NamespacedSha2Hasher<8>,
-            8,
-        >::with_hasher(NamespacedSha2Hasher::with_ignore_max_ns(false));
+        let mut tree = NamespaceMerkleTree::<NamespacedSha2Hasher<8>, 8>::with_hasher(
+            NamespacedSha2Hasher::with_ignore_max_ns(false),
+        );
         for (i, ns_id) in [1, max, max, max].into_iter().enumerate() {
             let data = format!("leaf_{i}");
             tree.push_leaf(data.as_bytes(), ns_id_from_u64(ns_id))
