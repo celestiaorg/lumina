@@ -2770,7 +2770,7 @@ Evidence of malfeasance by validators (i.e. signing conflicting votes or light c
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1255
+lumina\_node\_wasm.d.ts:1292
 
 ***
 
@@ -2784,7 +2784,7 @@ lumina\_node\_wasm.d.ts:1255
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1254
+lumina\_node\_wasm.d.ts:1291
 
 
 <a name="classesextendedheadermd"></a>
@@ -2835,7 +2835,7 @@ Commit metadata and signatures from validators committing the block.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1380
+lumina\_node\_wasm.d.ts:1417
 
 ***
 
@@ -2847,7 +2847,7 @@ Header of the block data availability.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1392
+lumina\_node\_wasm.d.ts:1429
 
 ***
 
@@ -2859,7 +2859,7 @@ Tendermint block header.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1384
+lumina\_node\_wasm.d.ts:1421
 
 ***
 
@@ -2871,7 +2871,7 @@ Information about the set of validators commiting the block.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1388
+lumina\_node\_wasm.d.ts:1425
 
 ### Methods
 
@@ -2885,7 +2885,7 @@ lumina\_node\_wasm.d.ts:1388
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1298
+lumina\_node\_wasm.d.ts:1335
 
 ***
 
@@ -2901,7 +2901,7 @@ Clone a header producing a deep copy of it.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1302
+lumina\_node\_wasm.d.ts:1339
 
 ***
 
@@ -2915,7 +2915,7 @@ lumina\_node\_wasm.d.ts:1302
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1297
+lumina\_node\_wasm.d.ts:1334
 
 ***
 
@@ -2931,7 +2931,7 @@ Get the block hash.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1306
+lumina\_node\_wasm.d.ts:1343
 
 ***
 
@@ -2947,7 +2947,7 @@ Get the block height.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1310
+lumina\_node\_wasm.d.ts:1347
 
 ***
 
@@ -2963,7 +2963,7 @@ Get the hash of the previous header.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1314
+lumina\_node\_wasm.d.ts:1351
 
 ***
 
@@ -2979,7 +2979,7 @@ Get the block time.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1318
+lumina\_node\_wasm.d.ts:1355
 
 ***
 
@@ -2995,7 +2995,7 @@ lumina\_node\_wasm.d.ts:1318
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1292
+lumina\_node\_wasm.d.ts:1329
 
 ***
 
@@ -3011,7 +3011,7 @@ Return stringified version of self.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1296
+lumina\_node\_wasm.d.ts:1333
 
 ***
 
@@ -3027,7 +3027,7 @@ Decode protobuf encoded header and then validate it.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1322
+lumina\_node\_wasm.d.ts:1359
 
 ***
 
@@ -3055,7 +3055,7 @@ This function will also return an error if untrusted headers and `self` don't fo
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1332
+lumina\_node\_wasm.d.ts:1369
 
 ***
 
@@ -3095,7 +3095,7 @@ This function will also return an error if untrusted headers and `self` don't fo
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1354
+lumina\_node\_wasm.d.ts:1391
 
 ***
 
@@ -3135,7 +3135,7 @@ to each other.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1376
+lumina\_node\_wasm.d.ts:1413
 
 
 <a name="classesfeemd"></a>
@@ -3162,7 +3162,7 @@ amount is the amount of coins to be paid as a fee
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1419
+lumina\_node\_wasm.d.ts:1456
 
 ***
 
@@ -3175,7 +3175,7 @@ before an out of gas error occurs
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1424
+lumina\_node\_wasm.d.ts:1461
 
 ***
 
@@ -3189,7 +3189,7 @@ not support fee grants, this will fail
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1409
+lumina\_node\_wasm.d.ts:1446
 
 ***
 
@@ -3203,7 +3203,7 @@ setting this field does *not* change the ordering of required signers for the tr
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1415
+lumina\_node\_wasm.d.ts:1452
 
 ### Methods
 
@@ -3217,7 +3217,7 @@ lumina\_node\_wasm.d.ts:1415
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1403
+lumina\_node\_wasm.d.ts:1440
 
 ***
 
@@ -3231,7 +3231,7 @@ lumina\_node\_wasm.d.ts:1403
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1402
+lumina\_node\_wasm.d.ts:1439
 
 
 <a name="classesgasestimatemd"></a>
@@ -3256,7 +3256,7 @@ Gas price estimated based on last 5 blocks
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1437
+lumina\_node\_wasm.d.ts:1474
 
 ***
 
@@ -3268,7 +3268,7 @@ Simulated transaction gas usage
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1441
+lumina\_node\_wasm.d.ts:1478
 
 ### Methods
 
@@ -3282,7 +3282,7 @@ lumina\_node\_wasm.d.ts:1441
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1433
+lumina\_node\_wasm.d.ts:1470
 
 ***
 
@@ -3296,7 +3296,7 @@ lumina\_node\_wasm.d.ts:1433
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1432
+lumina\_node\_wasm.d.ts:1469
 
 
 <a name="classesgasinfomd"></a>
@@ -3321,7 +3321,7 @@ GasUsed is the amount of gas actually consumed.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1454
+lumina\_node\_wasm.d.ts:1491
 
 ***
 
@@ -3333,7 +3333,7 @@ GasWanted is the maximum units of work we allow this tx to perform.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1458
+lumina\_node\_wasm.d.ts:1495
 
 ### Methods
 
@@ -3347,7 +3347,7 @@ lumina\_node\_wasm.d.ts:1458
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1450
+lumina\_node\_wasm.d.ts:1487
 
 ***
 
@@ -3361,7 +3361,7 @@ lumina\_node\_wasm.d.ts:1450
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1449
+lumina\_node\_wasm.d.ts:1486
 
 
 <a name="classesgettxresponsemd"></a>
@@ -3386,7 +3386,7 @@ Response Transaction
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1475
+lumina\_node\_wasm.d.ts:1512
 
 ***
 
@@ -3398,7 +3398,7 @@ TxResponse to a Query
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1471
+lumina\_node\_wasm.d.ts:1508
 
 ### Methods
 
@@ -3412,7 +3412,7 @@ lumina\_node\_wasm.d.ts:1471
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1467
+lumina\_node\_wasm.d.ts:1504
 
 ***
 
@@ -3426,7 +3426,7 @@ lumina\_node\_wasm.d.ts:1467
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1466
+lumina\_node\_wasm.d.ts:1503
 
 
 <a name="classesgrpcclientmd"></a>
@@ -3451,7 +3451,7 @@ Chain id of the client
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1711
+lumina\_node\_wasm.d.ts:1748
 
 ### Methods
 
@@ -3465,7 +3465,7 @@ lumina\_node\_wasm.d.ts:1711
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1484
+lumina\_node\_wasm.d.ts:1521
 
 ***
 
@@ -3499,7 +3499,7 @@ Issue a direct ABCI query to the application
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1488
+lumina\_node\_wasm.d.ts:1525
 
 ***
 
@@ -3547,7 +3547,7 @@ await txClient.broadcastBlobs(blobs.map(b => b.clone()));
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1514
+lumina\_node\_wasm.d.ts:1551
 
 ***
 
@@ -3593,7 +3593,7 @@ const txInfo = await txClient.confirmTx(broadcastedTx);
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1538
+lumina\_node\_wasm.d.ts:1575
 
 ***
 
@@ -3619,7 +3619,7 @@ Broadcast prepared and serialised transaction
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1542
+lumina\_node\_wasm.d.ts:1579
 
 ***
 
@@ -3657,7 +3657,7 @@ console.log("Confirmed at height:", txInfo.height);
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1558
+lumina\_node\_wasm.d.ts:1595
 
 ***
 
@@ -3683,7 +3683,7 @@ min gas price.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1566
+lumina\_node\_wasm.d.ts:1603
 
 ***
 
@@ -3697,7 +3697,7 @@ lumina\_node\_wasm.d.ts:1566
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1483
+lumina\_node\_wasm.d.ts:1520
 
 ***
 
@@ -3713,7 +3713,7 @@ Get node configuration
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1625
+lumina\_node\_wasm.d.ts:1662
 
 ***
 
@@ -3735,7 +3735,7 @@ Get account
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1570
+lumina\_node\_wasm.d.ts:1607
 
 ***
 
@@ -3751,7 +3751,7 @@ Get accounts
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1574
+lumina\_node\_wasm.d.ts:1611
 
 ***
 
@@ -3773,7 +3773,7 @@ Get balance of all coins
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1578
+lumina\_node\_wasm.d.ts:1615
 
 ***
 
@@ -3789,7 +3789,7 @@ Get auth params
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1582
+lumina\_node\_wasm.d.ts:1619
 
 ***
 
@@ -3815,7 +3815,7 @@ Retrieves the Celestia coin balance for the given address.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1586
+lumina\_node\_wasm.d.ts:1623
 
 ***
 
@@ -3831,7 +3831,7 @@ Get blob params
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1590
+lumina\_node\_wasm.d.ts:1627
 
 ***
 
@@ -3853,7 +3853,7 @@ Get block by height
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1594
+lumina\_node\_wasm.d.ts:1631
 
 ***
 
@@ -3869,7 +3869,7 @@ Get latest block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1598
+lumina\_node\_wasm.d.ts:1635
 
 ***
 
@@ -3891,7 +3891,7 @@ Get balance of all spendable coins
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1602
+lumina\_node\_wasm.d.ts:1639
 
 ***
 
@@ -3907,7 +3907,7 @@ Get total supply
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1606
+lumina\_node\_wasm.d.ts:1643
 
 ***
 
@@ -3929,7 +3929,7 @@ Get Tx
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1610
+lumina\_node\_wasm.d.ts:1647
 
 ***
 
@@ -3962,7 +3962,7 @@ something more immediate then use [`GrpcClient::get_balance`].
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1621
+lumina\_node\_wasm.d.ts:1658
 
 ***
 
@@ -3984,7 +3984,7 @@ Simulate prepared and serialised transaction, returning simulated gas usage
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1629
+lumina\_node\_wasm.d.ts:1666
 
 ***
 
@@ -4031,7 +4031,7 @@ await txClient.submitBlobs(blobs.map(b => b.clone()));
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1654
+lumina\_node\_wasm.d.ts:1691
 
 ***
 
@@ -4075,7 +4075,7 @@ const txInfo = await txClient.submitMessage(sendMsgAny);
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1676
+lumina\_node\_wasm.d.ts:1713
 
 ***
 
@@ -4097,7 +4097,7 @@ Get status of the transaction
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1680
+lumina\_node\_wasm.d.ts:1717
 
 ***
 
@@ -4127,7 +4127,7 @@ const client = await GrpcClient.withUrl("http://localhost:18080").build();
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1692
+lumina\_node\_wasm.d.ts:1729
 
 ***
 
@@ -4160,7 +4160,7 @@ const client = await GrpcClient.withUrls(["http://primary:9090", "http://fallbac
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1707
+lumina\_node\_wasm.d.ts:1744
 
 
 <a name="classesgrpcclientbuildermd"></a>
@@ -4240,7 +4240,7 @@ const client = await GrpcClient
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1773
+lumina\_node\_wasm.d.ts:1810
 
 ***
 
@@ -4256,7 +4256,7 @@ build gRPC client
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1777
+lumina\_node\_wasm.d.ts:1814
 
 ***
 
@@ -4270,7 +4270,7 @@ lumina\_node\_wasm.d.ts:1777
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1772
+lumina\_node\_wasm.d.ts:1809
 
 ***
 
@@ -4299,7 +4299,7 @@ Make sure to re-assign it if you keep builder in a variable.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1784
+lumina\_node\_wasm.d.ts:1821
 
 ***
 
@@ -4326,7 +4326,7 @@ Make sure to re-assign it if you keep builder in a variable.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1793
+lumina\_node\_wasm.d.ts:1830
 
 ***
 
@@ -4356,7 +4356,7 @@ Make sure to re-assign it if you keep builder in a variable.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1805
+lumina\_node\_wasm.d.ts:1842
 
 
 <a name="classesheadermd"></a>
@@ -4383,7 +4383,7 @@ State after txs from the previous block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1820
+lumina\_node\_wasm.d.ts:1857
 
 ***
 
@@ -4395,7 +4395,7 @@ Chain ID
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1824
+lumina\_node\_wasm.d.ts:1861
 
 ***
 
@@ -4407,7 +4407,7 @@ Consensus params for the current block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1828
+lumina\_node\_wasm.d.ts:1865
 
 ***
 
@@ -4419,7 +4419,7 @@ Current block height
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1848
+lumina\_node\_wasm.d.ts:1885
 
 ***
 
@@ -4431,7 +4431,7 @@ Validators for the next block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1876
+lumina\_node\_wasm.d.ts:1913
 
 ***
 
@@ -4443,7 +4443,7 @@ Original proposer of the block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1880
+lumina\_node\_wasm.d.ts:1917
 
 ***
 
@@ -4455,7 +4455,7 @@ Current timestamp encoded as rfc3339
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1884
+lumina\_node\_wasm.d.ts:1921
 
 ***
 
@@ -4467,7 +4467,7 @@ Validators for the current block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1888
+lumina\_node\_wasm.d.ts:1925
 
 ***
 
@@ -4479,7 +4479,7 @@ Header version
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1892
+lumina\_node\_wasm.d.ts:1929
 
 ### Accessors
 
@@ -4513,7 +4513,7 @@ Merkle root of transaction hashes
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1832
+lumina\_node\_wasm.d.ts:1869
 
 ***
 
@@ -4547,7 +4547,7 @@ Hash of evidence included in the block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1840
+lumina\_node\_wasm.d.ts:1877
 
 ***
 
@@ -4581,7 +4581,7 @@ Previous block info
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1852
+lumina\_node\_wasm.d.ts:1889
 
 ***
 
@@ -4615,7 +4615,7 @@ Commit from validators from the last block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1860
+lumina\_node\_wasm.d.ts:1897
 
 ***
 
@@ -4649,7 +4649,7 @@ Root hash of all results from the txs from the previous block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1868
+lumina\_node\_wasm.d.ts:1905
 
 ### Methods
 
@@ -4663,7 +4663,7 @@ lumina\_node\_wasm.d.ts:1868
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1816
+lumina\_node\_wasm.d.ts:1853
 
 ***
 
@@ -4677,7 +4677,7 @@ lumina\_node\_wasm.d.ts:1816
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1815
+lumina\_node\_wasm.d.ts:1852
 
 
 <a name="classesintounderlyingbytesourcemd"></a>
@@ -4698,7 +4698,7 @@ lumina\_node\_wasm.d.ts:1815
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1902
+lumina\_node\_wasm.d.ts:1939
 
 ***
 
@@ -4708,7 +4708,7 @@ lumina\_node\_wasm.d.ts:1902
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1903
+lumina\_node\_wasm.d.ts:1940
 
 ### Methods
 
@@ -4722,7 +4722,7 @@ lumina\_node\_wasm.d.ts:1903
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1898
+lumina\_node\_wasm.d.ts:1935
 
 ***
 
@@ -4736,7 +4736,7 @@ lumina\_node\_wasm.d.ts:1898
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1899
+lumina\_node\_wasm.d.ts:1936
 
 ***
 
@@ -4750,7 +4750,7 @@ lumina\_node\_wasm.d.ts:1899
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1897
+lumina\_node\_wasm.d.ts:1934
 
 ***
 
@@ -4770,7 +4770,7 @@ lumina\_node\_wasm.d.ts:1897
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1900
+lumina\_node\_wasm.d.ts:1937
 
 ***
 
@@ -4790,7 +4790,7 @@ lumina\_node\_wasm.d.ts:1900
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1901
+lumina\_node\_wasm.d.ts:1938
 
 
 <a name="classesintounderlyingsinkmd"></a>
@@ -4815,7 +4815,7 @@ lumina\_node\_wasm.d.ts:1901
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1909
+lumina\_node\_wasm.d.ts:1946
 
 ***
 
@@ -4835,7 +4835,7 @@ lumina\_node\_wasm.d.ts:1909
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1910
+lumina\_node\_wasm.d.ts:1947
 
 ***
 
@@ -4849,7 +4849,7 @@ lumina\_node\_wasm.d.ts:1910
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1911
+lumina\_node\_wasm.d.ts:1948
 
 ***
 
@@ -4863,7 +4863,7 @@ lumina\_node\_wasm.d.ts:1911
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1908
+lumina\_node\_wasm.d.ts:1945
 
 ***
 
@@ -4883,7 +4883,7 @@ lumina\_node\_wasm.d.ts:1908
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1912
+lumina\_node\_wasm.d.ts:1949
 
 
 <a name="classesintounderlyingsourcemd"></a>
@@ -4908,7 +4908,7 @@ lumina\_node\_wasm.d.ts:1912
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1918
+lumina\_node\_wasm.d.ts:1955
 
 ***
 
@@ -4922,7 +4922,7 @@ lumina\_node\_wasm.d.ts:1918
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1919
+lumina\_node\_wasm.d.ts:1956
 
 ***
 
@@ -4936,7 +4936,7 @@ lumina\_node\_wasm.d.ts:1919
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1917
+lumina\_node\_wasm.d.ts:1954
 
 ***
 
@@ -4956,7 +4956,7 @@ lumina\_node\_wasm.d.ts:1917
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1920
+lumina\_node\_wasm.d.ts:1957
 
 
 <a name="classesiteratorresultobjectmd"></a>
@@ -4981,7 +4981,7 @@ the return value of the iterator.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1932
+lumina\_node\_wasm.d.ts:1969
 
 ***
 
@@ -4994,7 +4994,7 @@ Can be omitted when done is true.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1937
+lumina\_node\_wasm.d.ts:1974
 
 ### Methods
 
@@ -5008,7 +5008,7 @@ lumina\_node\_wasm.d.ts:1937
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1926
+lumina\_node\_wasm.d.ts:1963
 
 ***
 
@@ -5022,7 +5022,7 @@ lumina\_node\_wasm.d.ts:1926
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1925
+lumina\_node\_wasm.d.ts:1962
 
 
 <a name="classesjsbitvectormd"></a>
@@ -5045,7 +5045,7 @@ Array of bits
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1947
+lumina\_node\_wasm.d.ts:1984
 
 ### Methods
 
@@ -5059,7 +5059,7 @@ lumina\_node\_wasm.d.ts:1947
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1946
+lumina\_node\_wasm.d.ts:1983
 
 ***
 
@@ -5073,7 +5073,7 @@ lumina\_node\_wasm.d.ts:1946
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1945
+lumina\_node\_wasm.d.ts:1982
 
 
 <a name="classesjseventmd"></a>
@@ -5098,7 +5098,7 @@ Later, transactions may be queried using these events.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1959
+lumina\_node\_wasm.d.ts:1996
 
 ***
 
@@ -5108,7 +5108,7 @@ lumina\_node\_wasm.d.ts:1959
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1960
+lumina\_node\_wasm.d.ts:1997
 
 ### Methods
 
@@ -5122,7 +5122,7 @@ lumina\_node\_wasm.d.ts:1960
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1958
+lumina\_node\_wasm.d.ts:1995
 
 ***
 
@@ -5136,7 +5136,7 @@ lumina\_node\_wasm.d.ts:1958
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1957
+lumina\_node\_wasm.d.ts:1994
 
 
 <a name="classesjseventattributemd"></a>
@@ -5157,7 +5157,7 @@ lumina\_node\_wasm.d.ts:1957
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1967
+lumina\_node\_wasm.d.ts:2004
 
 ***
 
@@ -5167,7 +5167,7 @@ lumina\_node\_wasm.d.ts:1967
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1968
+lumina\_node\_wasm.d.ts:2005
 
 ***
 
@@ -5177,7 +5177,7 @@ lumina\_node\_wasm.d.ts:1968
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1969
+lumina\_node\_wasm.d.ts:2006
 
 ### Methods
 
@@ -5191,7 +5191,7 @@ lumina\_node\_wasm.d.ts:1969
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1966
+lumina\_node\_wasm.d.ts:2003
 
 ***
 
@@ -5205,7 +5205,7 @@ lumina\_node\_wasm.d.ts:1966
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1965
+lumina\_node\_wasm.d.ts:2002
 
 
 <a name="classesjsvalidatorinfomd"></a>
@@ -5230,7 +5230,7 @@ Validator account address
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1982
+lumina\_node\_wasm.d.ts:2019
 
 ***
 
@@ -5242,7 +5242,7 @@ Validator voting power
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1994
+lumina\_node\_wasm.d.ts:2031
 
 ***
 
@@ -5254,7 +5254,7 @@ Validator proposer priority
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1998
+lumina\_node\_wasm.d.ts:2035
 
 ***
 
@@ -5266,7 +5266,7 @@ Validator public key
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2002
+lumina\_node\_wasm.d.ts:2039
 
 ### Accessors
 
@@ -5300,7 +5300,7 @@ Validator name
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1986
+lumina\_node\_wasm.d.ts:2023
 
 ### Methods
 
@@ -5314,7 +5314,7 @@ lumina\_node\_wasm.d.ts:1986
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1978
+lumina\_node\_wasm.d.ts:2015
 
 ***
 
@@ -5328,7 +5328,7 @@ lumina\_node\_wasm.d.ts:1978
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1977
+lumina\_node\_wasm.d.ts:2014
 
 
 <a name="classeslightclientattackevidencemd"></a>
@@ -5353,7 +5353,7 @@ Byzantine validators
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2015
+lumina\_node\_wasm.d.ts:2052
 
 ***
 
@@ -5365,7 +5365,7 @@ Common height
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2019
+lumina\_node\_wasm.d.ts:2056
 
 ***
 
@@ -5377,7 +5377,7 @@ Conflicting block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2023
+lumina\_node\_wasm.d.ts:2060
 
 ***
 
@@ -5389,7 +5389,7 @@ Timestamp
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2027
+lumina\_node\_wasm.d.ts:2064
 
 ***
 
@@ -5401,7 +5401,7 @@ Total voting power
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2031
+lumina\_node\_wasm.d.ts:2068
 
 ### Methods
 
@@ -5415,7 +5415,7 @@ lumina\_node\_wasm.d.ts:2031
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2011
+lumina\_node\_wasm.d.ts:2048
 
 ***
 
@@ -5429,7 +5429,7 @@ lumina\_node\_wasm.d.ts:2011
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2010
+lumina\_node\_wasm.d.ts:2047
 
 
 <a name="classesmodeinfomd"></a>
@@ -5455,7 +5455,7 @@ bitarray specifies which keys within the multisig are signing
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2049
+lumina\_node\_wasm.d.ts:2086
 
 ***
 
@@ -5469,7 +5469,7 @@ future
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2055
+lumina\_node\_wasm.d.ts:2092
 
 ***
 
@@ -5483,7 +5483,7 @@ which could include nested multisig public keys
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2061
+lumina\_node\_wasm.d.ts:2098
 
 ### Methods
 
@@ -5497,7 +5497,7 @@ lumina\_node\_wasm.d.ts:2061
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2040
+lumina\_node\_wasm.d.ts:2077
 
 ***
 
@@ -5511,7 +5511,7 @@ lumina\_node\_wasm.d.ts:2040
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2039
+lumina\_node\_wasm.d.ts:2076
 
 ***
 
@@ -5527,7 +5527,7 @@ Return signature mode for the stored signature(s)
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2044
+lumina\_node\_wasm.d.ts:2081
 
 
 <a name="classesnamespacemd"></a>
@@ -5570,7 +5570,7 @@ Returns the trailing 28 bytes indicating the id of the [`Namespace`].
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2172
+lumina\_node\_wasm.d.ts:2209
 
 ***
 
@@ -5582,7 +5582,7 @@ Returns the first byte indicating the version of the [`Namespace`].
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2176
+lumina\_node\_wasm.d.ts:2213
 
 ***
 
@@ -5596,7 +5596,7 @@ Used to indicate the end of the primary reserved group.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2124
+lumina\_node\_wasm.d.ts:2161
 
 ***
 
@@ -5610,7 +5610,7 @@ Used to indicate the beginning of the secondary reserved group.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2130
+lumina\_node\_wasm.d.ts:2167
 
 ***
 
@@ -5622,7 +5622,7 @@ Namespace size in bytes.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2134
+lumina\_node\_wasm.d.ts:2171
 
 ***
 
@@ -5638,7 +5638,7 @@ merkle roots.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2142
+lumina\_node\_wasm.d.ts:2179
 
 ***
 
@@ -5650,7 +5650,7 @@ Primary reserved [`Namespace`] for the compact Shares with MsgPayForBlobs transa
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2146
+lumina\_node\_wasm.d.ts:2183
 
 ***
 
@@ -5662,7 +5662,7 @@ Primary reserved [`Namespace`] for the compact Shares with MsgPayForFibre transa
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2150
+lumina\_node\_wasm.d.ts:2187
 
 ***
 
@@ -5677,7 +5677,7 @@ so that user-defined namespaces are correctly aligned in `ExtendedDataSquare`
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2157
+lumina\_node\_wasm.d.ts:2194
 
 ***
 
@@ -5692,7 +5692,7 @@ blobs before the parity data is generated for the `ExtendedDataSquare`.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2164
+lumina\_node\_wasm.d.ts:2201
 
 ***
 
@@ -5704,7 +5704,7 @@ Primary reserved [`Namespace`] for the compact `Share`s with `cosmos SDK` transa
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2168
+lumina\_node\_wasm.d.ts:2205
 
 ### Methods
 
@@ -5718,7 +5718,7 @@ lumina\_node\_wasm.d.ts:2168
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2096
+lumina\_node\_wasm.d.ts:2133
 
 ***
 
@@ -5734,7 +5734,7 @@ Converts the [`Namespace`] to a byte slice.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2100
+lumina\_node\_wasm.d.ts:2137
 
 ***
 
@@ -5748,7 +5748,7 @@ lumina\_node\_wasm.d.ts:2100
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2095
+lumina\_node\_wasm.d.ts:2132
 
 ***
 
@@ -5764,7 +5764,7 @@ lumina\_node\_wasm.d.ts:2095
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2090
+lumina\_node\_wasm.d.ts:2127
 
 ***
 
@@ -5780,7 +5780,7 @@ Return stringified version of self.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2094
+lumina\_node\_wasm.d.ts:2131
 
 ***
 
@@ -5808,7 +5808,7 @@ version `0` namespace, check [`newV0`].
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2110
+lumina\_node\_wasm.d.ts:2147
 
 ***
 
@@ -5833,7 +5833,7 @@ Check [`Namespace::new_v0`] for more details.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2118
+lumina\_node\_wasm.d.ts:2155
 
 
 <a name="classesnetworkinfosnapshotmd"></a>
@@ -5858,7 +5858,7 @@ Gets counters for ongoing network connections.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2219
+lumina\_node\_wasm.d.ts:2256
 
 ***
 
@@ -5870,7 +5870,7 @@ The number of connected peers, i.e. peers with whom at least one established con
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2223
+lumina\_node\_wasm.d.ts:2260
 
 ### Methods
 
@@ -5884,7 +5884,7 @@ lumina\_node\_wasm.d.ts:2223
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2215
+lumina\_node\_wasm.d.ts:2252
 
 ***
 
@@ -5898,7 +5898,7 @@ lumina\_node\_wasm.d.ts:2215
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2214
+lumina\_node\_wasm.d.ts:2251
 
 ***
 
@@ -5914,7 +5914,7 @@ lumina\_node\_wasm.d.ts:2214
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2209
+lumina\_node\_wasm.d.ts:2246
 
 ***
 
@@ -5930,7 +5930,7 @@ Return stringified version of self.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2213
+lumina\_node\_wasm.d.ts:2250
 
 
 <a name="classesnodeclientmd"></a>
@@ -5969,7 +5969,7 @@ expected to have `MessagePort`-like interface for sending and receiving messages
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2320
+lumina\_node\_wasm.d.ts:2357
 
 ### Methods
 
@@ -5983,7 +5983,7 @@ lumina\_node\_wasm.d.ts:2320
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2234
+lumina\_node\_wasm.d.ts:2271
 
 ***
 
@@ -6005,7 +6005,7 @@ Establish a new connection to the existing worker over provided port
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2238
+lumina\_node\_wasm.d.ts:2275
 
 ***
 
@@ -6030,7 +6030,7 @@ are being received by the node, starting from the first header received after th
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2245
+lumina\_node\_wasm.d.ts:2282
 
 ***
 
@@ -6046,7 +6046,7 @@ Get all the peers that node is connected to.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2249
+lumina\_node\_wasm.d.ts:2286
 
 ***
 
@@ -6062,7 +6062,7 @@ Returns a [`BroadcastChannel`] for events generated by [`Node`].
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2253
+lumina\_node\_wasm.d.ts:2290
 
 ***
 
@@ -6076,7 +6076,7 @@ lumina\_node\_wasm.d.ts:2253
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2233
+lumina\_node\_wasm.d.ts:2270
 
 ***
 
@@ -6098,7 +6098,7 @@ Get a synced header for the block with a given hash.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2257
+lumina\_node\_wasm.d.ts:2294
 
 ***
 
@@ -6120,7 +6120,7 @@ Get a synced header for the block with a given height.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2261
+lumina\_node\_wasm.d.ts:2298
 
 ***
 
@@ -6154,7 +6154,7 @@ If range contains a height of a header that is not found in the store.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2273
+lumina\_node\_wasm.d.ts:2310
 
 ***
 
@@ -6170,7 +6170,7 @@ Get the latest locally synced header.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2277
+lumina\_node\_wasm.d.ts:2314
 
 ***
 
@@ -6186,7 +6186,7 @@ Get the latest header announced in the network.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2281
+lumina\_node\_wasm.d.ts:2318
 
 ***
 
@@ -6208,7 +6208,7 @@ Get data sampling metadata of an already sampled height.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2285
+lumina\_node\_wasm.d.ts:2322
 
 ***
 
@@ -6227,7 +6227,7 @@ node, starting from the first header received after the call.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2292
+lumina\_node\_wasm.d.ts:2329
 
 ***
 
@@ -6243,7 +6243,7 @@ Check whether Lumina is currently running
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2296
+lumina\_node\_wasm.d.ts:2333
 
 ***
 
@@ -6259,7 +6259,7 @@ Get all the multiaddresses on which the node listens.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2300
+lumina\_node\_wasm.d.ts:2337
 
 ***
 
@@ -6275,7 +6275,7 @@ Get node's local peer ID.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2304
+lumina\_node\_wasm.d.ts:2341
 
 ***
 
@@ -6300,7 +6300,7 @@ are being received by the node, starting from the first header received after th
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2311
+lumina\_node\_wasm.d.ts:2348
 
 ***
 
@@ -6316,7 +6316,7 @@ Get current network info.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2315
+lumina\_node\_wasm.d.ts:2352
 
 ***
 
@@ -6332,7 +6332,7 @@ Get current [`PeerTracker`] info.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2324
+lumina\_node\_wasm.d.ts:2361
 
 ***
 
@@ -6363,7 +6363,7 @@ using the shrex protocol.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2329
+lumina\_node\_wasm.d.ts:2366
 
 ***
 
@@ -6385,7 +6385,7 @@ Request a header for the block with a given hash from the network.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2337
+lumina\_node\_wasm.d.ts:2374
 
 ***
 
@@ -6407,7 +6407,7 @@ Request a header for the block with a given height from the network.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2341
+lumina\_node\_wasm.d.ts:2378
 
 ***
 
@@ -6423,7 +6423,7 @@ Request the head header from the network.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2333
+lumina\_node\_wasm.d.ts:2370
 
 ***
 
@@ -6451,7 +6451,7 @@ The headers will be verified with the `from` header.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2347
+lumina\_node\_wasm.d.ts:2384
 
 ***
 
@@ -6477,7 +6477,7 @@ Trust or untrust the peer with a given ID.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2351
+lumina\_node\_wasm.d.ts:2388
 
 ***
 
@@ -6499,7 +6499,7 @@ Start the node with the provided config, if it's not running
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2355
+lumina\_node\_wasm.d.ts:2392
 
 ***
 
@@ -6515,7 +6515,7 @@ Stop the node.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2359
+lumina\_node\_wasm.d.ts:2396
 
 ***
 
@@ -6531,7 +6531,7 @@ Get current header syncing info.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2363
+lumina\_node\_wasm.d.ts:2400
 
 ***
 
@@ -6547,7 +6547,7 @@ Wait until the node is connected to at least 1 peer.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2367
+lumina\_node\_wasm.d.ts:2404
 
 ***
 
@@ -6563,7 +6563,7 @@ Wait until the node is connected to at least 1 trusted peer.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2371
+lumina\_node\_wasm.d.ts:2408
 
 
 <a name="classesnodeconfigmd"></a>
@@ -6588,7 +6588,7 @@ A list of bootstrap peers to connect to.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2396
+lumina\_node\_wasm.d.ts:2433
 
 ***
 
@@ -6600,7 +6600,7 @@ A network to connect to.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2436
+lumina\_node\_wasm.d.ts:2473
 
 ***
 
@@ -6614,7 +6614,7 @@ Whether to store data in persistent memory or not.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2442
+lumina\_node\_wasm.d.ts:2479
 
 ### Accessors
 
@@ -6666,7 +6666,7 @@ If this is not set, then default value will apply:
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2409
+lumina\_node\_wasm.d.ts:2446
 
 ***
 
@@ -6702,7 +6702,7 @@ containing ed25519 secret key.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2427
+lumina\_node\_wasm.d.ts:2464
 
 ### Methods
 
@@ -6716,7 +6716,7 @@ lumina\_node\_wasm.d.ts:2427
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2388
+lumina\_node\_wasm.d.ts:2425
 
 ***
 
@@ -6730,7 +6730,7 @@ lumina\_node\_wasm.d.ts:2388
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2387
+lumina\_node\_wasm.d.ts:2424
 
 ***
 
@@ -6746,7 +6746,7 @@ lumina\_node\_wasm.d.ts:2387
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2382
+lumina\_node\_wasm.d.ts:2419
 
 ***
 
@@ -6762,7 +6762,7 @@ Return stringified version of self.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2386
+lumina\_node\_wasm.d.ts:2423
 
 ***
 
@@ -6784,7 +6784,7 @@ Get the configuration with default bootnodes for provided network
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2392
+lumina\_node\_wasm.d.ts:2429
 
 
 <a name="classesnodeworkermd"></a>
@@ -6822,7 +6822,7 @@ Create a new `NodeWorker` with a port-like JS object.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2457
+lumina\_node\_wasm.d.ts:2494
 
 ### Methods
 
@@ -6836,7 +6836,7 @@ lumina\_node\_wasm.d.ts:2457
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2453
+lumina\_node\_wasm.d.ts:2490
 
 ***
 
@@ -6850,7 +6850,7 @@ lumina\_node\_wasm.d.ts:2453
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2452
+lumina\_node\_wasm.d.ts:2489
 
 ***
 
@@ -6866,7 +6866,7 @@ Run `NodeWorker` main loop.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2461
+lumina\_node\_wasm.d.ts:2498
 
 
 <a name="classespartsheadermd"></a>
@@ -6891,7 +6891,7 @@ Hash of the parts set header
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2474
+lumina\_node\_wasm.d.ts:2511
 
 ***
 
@@ -6903,7 +6903,7 @@ Number of parts in this block
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2478
+lumina\_node\_wasm.d.ts:2515
 
 ### Methods
 
@@ -6917,7 +6917,7 @@ lumina\_node\_wasm.d.ts:2478
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2470
+lumina\_node\_wasm.d.ts:2507
 
 ***
 
@@ -6931,7 +6931,7 @@ lumina\_node\_wasm.d.ts:2470
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2469
+lumina\_node\_wasm.d.ts:2506
 
 
 <a name="classespeertrackerinfosnapshotmd"></a>
@@ -6956,7 +6956,7 @@ Number of the connected peers.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2499
+lumina\_node\_wasm.d.ts:2536
 
 ***
 
@@ -6968,7 +6968,7 @@ Number of the connected trusted peers.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2503
+lumina\_node\_wasm.d.ts:2540
 
 ### Methods
 
@@ -6982,7 +6982,7 @@ lumina\_node\_wasm.d.ts:2503
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2495
+lumina\_node\_wasm.d.ts:2532
 
 ***
 
@@ -6996,7 +6996,7 @@ lumina\_node\_wasm.d.ts:2495
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2494
+lumina\_node\_wasm.d.ts:2531
 
 ***
 
@@ -7012,7 +7012,7 @@ lumina\_node\_wasm.d.ts:2494
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2489
+lumina\_node\_wasm.d.ts:2526
 
 ***
 
@@ -7028,7 +7028,7 @@ Return stringified version of self.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2493
+lumina\_node\_wasm.d.ts:2530
 
 
 <a name="classesproofopmd"></a>
@@ -7055,7 +7055,7 @@ Note: This type is a duplicate of the ProofOp proto type defined in Tendermint.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2517
+lumina\_node\_wasm.d.ts:2554
 
 ***
 
@@ -7065,7 +7065,7 @@ lumina\_node\_wasm.d.ts:2517
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2518
+lumina\_node\_wasm.d.ts:2555
 
 ***
 
@@ -7075,7 +7075,7 @@ lumina\_node\_wasm.d.ts:2518
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2519
+lumina\_node\_wasm.d.ts:2556
 
 ### Methods
 
@@ -7089,7 +7089,7 @@ lumina\_node\_wasm.d.ts:2519
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2516
+lumina\_node\_wasm.d.ts:2553
 
 ***
 
@@ -7103,7 +7103,7 @@ lumina\_node\_wasm.d.ts:2516
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2515
+lumina\_node\_wasm.d.ts:2552
 
 
 <a name="classesproofopsmd"></a>
@@ -7128,7 +7128,7 @@ Note: This type is a duplicate of the ProofOps proto type defined in Tendermint.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2531
+lumina\_node\_wasm.d.ts:2568
 
 ### Methods
 
@@ -7142,7 +7142,7 @@ lumina\_node\_wasm.d.ts:2531
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2530
+lumina\_node\_wasm.d.ts:2567
 
 ***
 
@@ -7156,7 +7156,7 @@ lumina\_node\_wasm.d.ts:2530
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2529
+lumina\_node\_wasm.d.ts:2566
 
 
 <a name="classesprotocolversionmd"></a>
@@ -7181,7 +7181,7 @@ app version
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2544
+lumina\_node\_wasm.d.ts:2581
 
 ***
 
@@ -7193,7 +7193,7 @@ blockchain version
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2548
+lumina\_node\_wasm.d.ts:2585
 
 ### Methods
 
@@ -7207,7 +7207,7 @@ lumina\_node\_wasm.d.ts:2548
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2540
+lumina\_node\_wasm.d.ts:2577
 
 ***
 
@@ -7221,7 +7221,7 @@ lumina\_node\_wasm.d.ts:2540
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2539
+lumina\_node\_wasm.d.ts:2576
 
 
 <a name="classessamplingmetadatamd"></a>
@@ -7248,7 +7248,7 @@ Return Array of cids
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2563
+lumina\_node\_wasm.d.ts:2600
 
 ### Methods
 
@@ -7262,7 +7262,7 @@ lumina\_node\_wasm.d.ts:2563
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2559
+lumina\_node\_wasm.d.ts:2596
 
 ***
 
@@ -7276,7 +7276,7 @@ lumina\_node\_wasm.d.ts:2559
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2558
+lumina\_node\_wasm.d.ts:2595
 
 
 <a name="classessharemd"></a>
@@ -7317,7 +7317,7 @@ All shares have the fixed size of 512 bytes and the following structure:
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2594
+lumina\_node\_wasm.d.ts:2631
 
 ***
 
@@ -7331,7 +7331,7 @@ lumina\_node\_wasm.d.ts:2594
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2593
+lumina\_node\_wasm.d.ts:2630
 
 ***
 
@@ -7347,7 +7347,7 @@ lumina\_node\_wasm.d.ts:2593
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2588
+lumina\_node\_wasm.d.ts:2625
 
 ***
 
@@ -7363,7 +7363,7 @@ Return stringified version of self.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2592
+lumina\_node\_wasm.d.ts:2629
 
 
 <a name="classessharesatheightmd"></a>
@@ -7388,7 +7388,7 @@ height the shares were published at
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2615
+lumina\_node\_wasm.d.ts:2652
 
 ***
 
@@ -7400,7 +7400,7 @@ shares published
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2619
+lumina\_node\_wasm.d.ts:2656
 
 ### Methods
 
@@ -7414,7 +7414,7 @@ lumina\_node\_wasm.d.ts:2619
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2611
+lumina\_node\_wasm.d.ts:2648
 
 ***
 
@@ -7428,7 +7428,7 @@ lumina\_node\_wasm.d.ts:2611
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2610
+lumina\_node\_wasm.d.ts:2647
 
 ***
 
@@ -7444,7 +7444,7 @@ lumina\_node\_wasm.d.ts:2610
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2605
+lumina\_node\_wasm.d.ts:2642
 
 ***
 
@@ -7460,7 +7460,7 @@ Return stringified version of self.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2609
+lumina\_node\_wasm.d.ts:2646
 
 
 <a name="classessignaturemd"></a>
@@ -7483,7 +7483,7 @@ Signature
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2629
+lumina\_node\_wasm.d.ts:2666
 
 ### Methods
 
@@ -7497,7 +7497,7 @@ lumina\_node\_wasm.d.ts:2629
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2628
+lumina\_node\_wasm.d.ts:2665
 
 ***
 
@@ -7511,7 +7511,7 @@ lumina\_node\_wasm.d.ts:2628
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2627
+lumina\_node\_wasm.d.ts:2664
 
 
 <a name="classessignedheadermd"></a>
@@ -7536,7 +7536,7 @@ Commit containing signatures for the header
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2647
+lumina\_node\_wasm.d.ts:2684
 
 ***
 
@@ -7548,7 +7548,7 @@ Signed block headers
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2651
+lumina\_node\_wasm.d.ts:2688
 
 ### Methods
 
@@ -7562,7 +7562,7 @@ lumina\_node\_wasm.d.ts:2651
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2643
+lumina\_node\_wasm.d.ts:2680
 
 ***
 
@@ -7576,7 +7576,7 @@ lumina\_node\_wasm.d.ts:2643
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2642
+lumina\_node\_wasm.d.ts:2679
 
 
 <a name="classessignerinfomd"></a>
@@ -7603,7 +7603,7 @@ structure to support nested multisig pubkey's
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2672
+lumina\_node\_wasm.d.ts:2709
 
 ***
 
@@ -7617,7 +7617,7 @@ prevent replay attacks.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2678
+lumina\_node\_wasm.d.ts:2715
 
 ### Methods
 
@@ -7631,7 +7631,7 @@ lumina\_node\_wasm.d.ts:2678
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2661
+lumina\_node\_wasm.d.ts:2698
 
 ***
 
@@ -7645,7 +7645,7 @@ lumina\_node\_wasm.d.ts:2661
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2660
+lumina\_node\_wasm.d.ts:2697
 
 ***
 
@@ -7663,7 +7663,7 @@ signer address for this position and lookup the public key.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2667
+lumina\_node\_wasm.d.ts:2704
 
 
 <a name="classesstringeventmd"></a>
@@ -7687,7 +7687,7 @@ contain key/value pairs that are strings instead of raw bytes.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2689
+lumina\_node\_wasm.d.ts:2726
 
 ***
 
@@ -7697,7 +7697,7 @@ lumina\_node\_wasm.d.ts:2689
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2690
+lumina\_node\_wasm.d.ts:2727
 
 ### Methods
 
@@ -7711,7 +7711,7 @@ lumina\_node\_wasm.d.ts:2690
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2688
+lumina\_node\_wasm.d.ts:2725
 
 ***
 
@@ -7725,7 +7725,7 @@ lumina\_node\_wasm.d.ts:2688
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2687
+lumina\_node\_wasm.d.ts:2724
 
 
 <a name="classessubscriptionerrormd"></a>
@@ -7750,7 +7750,7 @@ error message
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2703
+lumina\_node\_wasm.d.ts:2740
 
 ### Accessors
 
@@ -7784,7 +7784,7 @@ Height at which the error occurred, if applicable
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2707
+lumina\_node\_wasm.d.ts:2744
 
 ### Methods
 
@@ -7798,7 +7798,7 @@ lumina\_node\_wasm.d.ts:2707
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2699
+lumina\_node\_wasm.d.ts:2736
 
 ***
 
@@ -7812,7 +7812,7 @@ lumina\_node\_wasm.d.ts:2699
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2698
+lumina\_node\_wasm.d.ts:2735
 
 
 <a name="classessyncinginfosnapshotmd"></a>
@@ -7837,7 +7837,7 @@ Ranges of headers that are already synchronised
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2732
+lumina\_node\_wasm.d.ts:2769
 
 ***
 
@@ -7849,7 +7849,7 @@ Syncing target. The latest height seen in the network that was successfully veri
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2736
+lumina\_node\_wasm.d.ts:2773
 
 ### Methods
 
@@ -7863,7 +7863,7 @@ lumina\_node\_wasm.d.ts:2736
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2728
+lumina\_node\_wasm.d.ts:2765
 
 ***
 
@@ -7877,7 +7877,7 @@ lumina\_node\_wasm.d.ts:2728
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2727
+lumina\_node\_wasm.d.ts:2764
 
 ***
 
@@ -7893,7 +7893,7 @@ lumina\_node\_wasm.d.ts:2727
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2722
+lumina\_node\_wasm.d.ts:2759
 
 ***
 
@@ -7909,7 +7909,7 @@ Return stringified version of self.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2726
+lumina\_node\_wasm.d.ts:2763
 
 
 <a name="classestxmd"></a>
@@ -7935,7 +7935,7 @@ and [`Fee`].
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2750
+lumina\_node\_wasm.d.ts:2787
 
 ***
 
@@ -7947,7 +7947,7 @@ Processable content of the transaction
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2754
+lumina\_node\_wasm.d.ts:2791
 
 ***
 
@@ -7960,7 +7960,7 @@ allow connecting signature meta information like public key and signing mode by 
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2759
+lumina\_node\_wasm.d.ts:2796
 
 ### Methods
 
@@ -7974,7 +7974,7 @@ lumina\_node\_wasm.d.ts:2759
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2745
+lumina\_node\_wasm.d.ts:2782
 
 ***
 
@@ -7988,7 +7988,7 @@ lumina\_node\_wasm.d.ts:2745
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2744
+lumina\_node\_wasm.d.ts:2781
 
 
 <a name="classestxbodymd"></a>
@@ -8013,7 +8013,7 @@ lumina\_node\_wasm.d.ts:2744
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2795
+lumina\_node\_wasm.d.ts:2832
 
 ***
 
@@ -8026,7 +8026,7 @@ be processed by the chain
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2800
+lumina\_node\_wasm.d.ts:2837
 
 ### Methods
 
@@ -8040,7 +8040,7 @@ lumina\_node\_wasm.d.ts:2800
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2768
+lumina\_node\_wasm.d.ts:2805
 
 ***
 
@@ -8058,7 +8058,7 @@ and can't be handled, the transaction will be rejected
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2774
+lumina\_node\_wasm.d.ts:2811
 
 ***
 
@@ -8072,7 +8072,7 @@ lumina\_node\_wasm.d.ts:2774
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2767
+lumina\_node\_wasm.d.ts:2804
 
 ***
 
@@ -8095,7 +8095,7 @@ transaction.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2785
+lumina\_node\_wasm.d.ts:2822
 
 ***
 
@@ -8113,7 +8113,7 @@ and can't be handled, they will be ignored
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2791
+lumina\_node\_wasm.d.ts:2828
 
 
 <a name="classestxresponsemd"></a>
@@ -8138,7 +8138,7 @@ Response code.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2831
+lumina\_node\_wasm.d.ts:2868
 
 ***
 
@@ -8150,7 +8150,7 @@ Namespace for the Code
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2835
+lumina\_node\_wasm.d.ts:2872
 
 ***
 
@@ -8162,7 +8162,7 @@ Result bytes, if any.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2839
+lumina\_node\_wasm.d.ts:2876
 
 ***
 
@@ -8177,7 +8177,7 @@ additional metadata, emitted only by processing the messages.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2873
+lumina\_node\_wasm.d.ts:2910
 
 ***
 
@@ -8189,7 +8189,7 @@ Amount of gas consumed by transaction.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2843
+lumina\_node\_wasm.d.ts:2880
 
 ***
 
@@ -8201,7 +8201,7 @@ Amount of gas requested for transaction.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2847
+lumina\_node\_wasm.d.ts:2884
 
 ***
 
@@ -8213,7 +8213,7 @@ The block height
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2877
+lumina\_node\_wasm.d.ts:2914
 
 ***
 
@@ -8225,7 +8225,7 @@ Additional information. May be non-deterministic.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2851
+lumina\_node\_wasm.d.ts:2888
 
 ***
 
@@ -8237,7 +8237,7 @@ The output of the application's logger (typed). May be non-deterministic.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2855
+lumina\_node\_wasm.d.ts:2892
 
 ***
 
@@ -8250,7 +8250,7 @@ non-deterministic.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2860
+lumina\_node\_wasm.d.ts:2897
 
 ***
 
@@ -8264,7 +8264,7 @@ it's genesis time.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2866
+lumina\_node\_wasm.d.ts:2903
 
 ### Methods
 
@@ -8278,7 +8278,7 @@ lumina\_node\_wasm.d.ts:2866
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2827
+lumina\_node\_wasm.d.ts:2864
 
 ***
 
@@ -8292,7 +8292,7 @@ lumina\_node\_wasm.d.ts:2827
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2826
+lumina\_node\_wasm.d.ts:2863
 
 
 <a name="classestxstatusresponsemd"></a>
@@ -8317,7 +8317,7 @@ Error log, if transaction failed.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2916
+lumina\_node\_wasm.d.ts:2953
 
 ***
 
@@ -8331,7 +8331,7 @@ execution code indicates an error.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2922
+lumina\_node\_wasm.d.ts:2959
 
 ***
 
@@ -8343,7 +8343,7 @@ Height of the block in which the transaction was committed.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2934
+lumina\_node\_wasm.d.ts:2971
 
 ***
 
@@ -8355,7 +8355,7 @@ Index of the transaction in block.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2926
+lumina\_node\_wasm.d.ts:2963
 
 ***
 
@@ -8367,7 +8367,7 @@ Status of the transaction.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2930
+lumina\_node\_wasm.d.ts:2967
 
 ### Methods
 
@@ -8381,7 +8381,7 @@ lumina\_node\_wasm.d.ts:2930
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2912
+lumina\_node\_wasm.d.ts:2949
 
 ***
 
@@ -8395,7 +8395,7 @@ lumina\_node\_wasm.d.ts:2912
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2911
+lumina\_node\_wasm.d.ts:2948
 
 
 <a name="classesvaladdressmd"></a>
@@ -8422,7 +8422,7 @@ Address of a validator.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2951
+lumina\_node\_wasm.d.ts:2988
 
 ***
 
@@ -8436,7 +8436,7 @@ lumina\_node\_wasm.d.ts:2951
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2950
+lumina\_node\_wasm.d.ts:2987
 
 ***
 
@@ -8452,7 +8452,7 @@ lumina\_node\_wasm.d.ts:2950
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2945
+lumina\_node\_wasm.d.ts:2982
 
 ***
 
@@ -8468,7 +8468,7 @@ Return stringified version of self.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2949
+lumina\_node\_wasm.d.ts:2986
 
 
 <a name="classesvalidatorsetmd"></a>
@@ -8493,7 +8493,7 @@ Total voting power
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2972
+lumina\_node\_wasm.d.ts:3009
 
 ***
 
@@ -8505,7 +8505,7 @@ Validators in the set
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2976
+lumina\_node\_wasm.d.ts:3013
 
 ### Accessors
 
@@ -8539,7 +8539,7 @@ Proposer
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2964
+lumina\_node\_wasm.d.ts:3001
 
 ### Methods
 
@@ -8553,7 +8553,7 @@ lumina\_node\_wasm.d.ts:2964
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2960
+lumina\_node\_wasm.d.ts:2997
 
 ***
 
@@ -8567,7 +8567,7 @@ lumina\_node\_wasm.d.ts:2960
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2959
+lumina\_node\_wasm.d.ts:2996
 
 
 <a name="classesvotemd"></a>
@@ -8593,7 +8593,7 @@ Vote extension provided by the application. Only valid for precommit messages.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3006
+lumina\_node\_wasm.d.ts:3043
 
 ***
 
@@ -8605,7 +8605,7 @@ Block height
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3010
+lumina\_node\_wasm.d.ts:3047
 
 ***
 
@@ -8617,7 +8617,7 @@ Round
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3014
+lumina\_node\_wasm.d.ts:3051
 
 ***
 
@@ -8629,7 +8629,7 @@ Validator address
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3034
+lumina\_node\_wasm.d.ts:3071
 
 ***
 
@@ -8641,7 +8641,7 @@ Validator index
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3038
+lumina\_node\_wasm.d.ts:3075
 
 ***
 
@@ -8653,7 +8653,7 @@ Type of vote (prevote or precommit)
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3042
+lumina\_node\_wasm.d.ts:3079
 
 ### Accessors
 
@@ -8687,7 +8687,7 @@ Block ID
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2990
+lumina\_node\_wasm.d.ts:3027
 
 ***
 
@@ -8721,7 +8721,7 @@ Vote extension signature by the validator Only valid for precommit messages.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2998
+lumina\_node\_wasm.d.ts:3035
 
 ***
 
@@ -8755,7 +8755,7 @@ Signature
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3018
+lumina\_node\_wasm.d.ts:3055
 
 ***
 
@@ -8789,7 +8789,7 @@ Timestamp
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3026
+lumina\_node\_wasm.d.ts:3063
 
 ### Methods
 
@@ -8803,7 +8803,7 @@ lumina\_node\_wasm.d.ts:3026
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2986
+lumina\_node\_wasm.d.ts:3023
 
 ***
 
@@ -8817,7 +8817,7 @@ lumina\_node\_wasm.d.ts:2986
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2985
+lumina\_node\_wasm.d.ts:3022
 
 # Enumerations
 
@@ -8928,7 +8928,7 @@ Min-gas-prices field in BaseConfig is empty
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1120
+lumina\_node\_wasm.d.ts:1124
 
 ***
 
@@ -8940,7 +8940,7 @@ actual blob size differs from that specified in the MsgPayForBlob
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1144
+lumina\_node\_wasm.d.ts:1148
 
 ***
 
@@ -8952,7 +8952,7 @@ blob(s) too large
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1242
+lumina\_node\_wasm.d.ts:1246
 
 ***
 
@@ -8964,7 +8964,7 @@ unexpected error calculating commitment for share
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1152
+lumina\_node\_wasm.d.ts:1156
 
 ***
 
@@ -8976,7 +8976,7 @@ committed to invalid square size: must be power of two
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1148
+lumina\_node\_wasm.d.ts:1152
 
 ***
 
@@ -8988,7 +8988,7 @@ Conflict error, e.g. when two goroutines try to access the same resource and one
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1104
+lumina\_node\_wasm.d.ts:1108
 
 ***
 
@@ -9000,7 +9000,7 @@ Fee is insufficient
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1012
+lumina\_node\_wasm.d.ts:1016
 
 ***
 
@@ -9012,7 +9012,19 @@ Account cannot pay requested amount
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:980
+lumina\_node\_wasm.d.ts:984
+
+***
+
+#### Internal
+
+> **Internal**: `1`
+
+Unregistered (internal) error returned by a module, codespace `undefined`
+
+##### Defined in
+
+lumina\_node\_wasm.d.ts:968
 
 ***
 
@@ -9024,7 +9036,7 @@ Address is invalid
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:988
+lumina\_node\_wasm.d.ts:992
 
 ***
 
@@ -9036,7 +9048,7 @@ invalid blob signer
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1246
+lumina\_node\_wasm.d.ts:1250
 
 ***
 
@@ -9048,7 +9060,7 @@ Chain-id is invalid
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1072
+lumina\_node\_wasm.d.ts:1076
 
 ***
 
@@ -9060,7 +9072,7 @@ Coin is invalid
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1000
+lumina\_node\_wasm.d.ts:1004
 
 ***
 
@@ -9072,7 +9084,7 @@ data must be multiple of shareSize
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1140
+lumina\_node\_wasm.d.ts:1144
 
 ***
 
@@ -9084,7 +9096,7 @@ Invalid gas adjustment
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1060
+lumina\_node\_wasm.d.ts:1064
 
 ***
 
@@ -9096,7 +9108,7 @@ Invalid GasWanted value is supplied
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1124
+lumina\_node\_wasm.d.ts:1128
 
 ***
 
@@ -9108,7 +9120,7 @@ Invalid height
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1064
+lumina\_node\_wasm.d.ts:1068
 
 ***
 
@@ -9120,7 +9132,7 @@ invalid namespace
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1228
+lumina\_node\_wasm.d.ts:1232
 
 ***
 
@@ -9132,7 +9144,7 @@ invalid namespace length
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1136
+lumina\_node\_wasm.d.ts:1140
 
 ***
 
@@ -9144,7 +9156,19 @@ invalid namespace version
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1232
+lumina\_node\_wasm.d.ts:1236
+
+***
+
+#### InvalidPayForFibreTx
+
+> **InvalidPayForFibreTx**: `11146`
+
+invalid MsgPayForFibre transaction
+
+##### Defined in
+
+lumina\_node\_wasm.d.ts:1274
 
 ***
 
@@ -9156,7 +9180,7 @@ Pubkey is invalid
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:992
+lumina\_node\_wasm.d.ts:996
 
 ***
 
@@ -9168,7 +9192,7 @@ Request contains invalid data
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1032
+lumina\_node\_wasm.d.ts:1036
 
 ***
 
@@ -9180,7 +9204,7 @@ Sequence number (nonce) is incorrect for the signature
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:972
+lumina\_node\_wasm.d.ts:976
 
 ***
 
@@ -9192,7 +9216,7 @@ invalid commitment for share
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1156
+lumina\_node\_wasm.d.ts:1160
 
 ***
 
@@ -9204,7 +9228,7 @@ invalid share commitments: all relevant square sizes must be committed to
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1172
+lumina\_node\_wasm.d.ts:1176
 
 ***
 
@@ -9216,7 +9240,7 @@ Tx intended signer does not match the given signer
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1056
+lumina\_node\_wasm.d.ts:1060
 
 ***
 
@@ -9228,7 +9252,7 @@ Invalid type
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1076
+lumina\_node\_wasm.d.ts:1080
 
 ***
 
@@ -9240,7 +9264,7 @@ Invalid version
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1068
+lumina\_node\_wasm.d.ts:1072
 
 ***
 
@@ -9252,7 +9276,7 @@ Internal errors caused by external operation
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1116
+lumina\_node\_wasm.d.ts:1120
 
 ***
 
@@ -9264,7 +9288,7 @@ Error converting to json
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1024
+lumina\_node\_wasm.d.ts:1028
 
 ***
 
@@ -9276,7 +9300,7 @@ Error converting from json
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1028
+lumina\_node\_wasm.d.ts:1032
 
 ***
 
@@ -9288,7 +9312,7 @@ Key doesn't exist
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1048
+lumina\_node\_wasm.d.ts:1052
 
 ***
 
@@ -9300,7 +9324,7 @@ Internal logic error, e.g. an invariant or assertion that is violated
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1100
+lumina\_node\_wasm.d.ts:1104
 
 ***
 
@@ -9312,7 +9336,7 @@ Memo too large
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1008
+lumina\_node\_wasm.d.ts:1012
 
 ***
 
@@ -9324,7 +9348,7 @@ Mempool is full
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1040
+lumina\_node\_wasm.d.ts:1044
 
 ***
 
@@ -9336,7 +9360,7 @@ number of each component in a MsgPayForBlobs must be identical
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1204
+lumina\_node\_wasm.d.ts:1208
 
 ***
 
@@ -9348,7 +9372,19 @@ mismatched number of blobs per MsgPayForBlob
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1184
+lumina\_node\_wasm.d.ts:1188
+
+***
+
+#### MultiMsgIndexWrapper
+
+> **MultiMsgIndexWrapper**: `11145`
+
+index wrapper txs must contain exactly one message
+
+##### Defined in
+
+lumina\_node\_wasm.d.ts:1270
 
 ***
 
@@ -9360,7 +9396,7 @@ not yet supported: multiple sdk.Msgs found in BlobTx
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1200
+lumina\_node\_wasm.d.ts:1204
 
 ***
 
@@ -9372,7 +9408,7 @@ namespace of blob and its respective MsgPayForBlobs differ
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1192
+lumina\_node\_wasm.d.ts:1196
 
 ***
 
@@ -9384,7 +9420,7 @@ no blobs provided
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1208
+lumina\_node\_wasm.d.ts:1212
 
 ***
 
@@ -9396,7 +9432,7 @@ no blob sizes provided
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1220
+lumina\_node\_wasm.d.ts:1224
 
 ***
 
@@ -9408,7 +9444,31 @@ no namespaces provided
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1212
+lumina\_node\_wasm.d.ts:1216
+
+***
+
+#### NonCanonicalBlobTx
+
+> **NonCanonicalBlobTx**: `11147`
+
+blob tx is not canonically encoded
+
+##### Defined in
+
+lumina\_node\_wasm.d.ts:1278
+
+***
+
+#### NonPFBIndexWrapper
+
+> **NonPFBIndexWrapper**: `11144`
+
+index wrapper txs must contain a MsgPayForBlobs
+
+##### Defined in
+
+lumina\_node\_wasm.d.ts:1266
 
 ***
 
@@ -9420,7 +9480,7 @@ no MsgPayForBlobs found in blob transaction
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1188
+lumina\_node\_wasm.d.ts:1192
 
 ***
 
@@ -9432,7 +9492,7 @@ no share commitments provided
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1224
+lumina\_node\_wasm.d.ts:1228
 
 ***
 
@@ -9444,7 +9504,7 @@ no share versions provided
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1216
+lumina\_node\_wasm.d.ts:1220
 
 ***
 
@@ -9456,7 +9516,7 @@ No signatures in transaction
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1020
+lumina\_node\_wasm.d.ts:1024
 
 ***
 
@@ -9468,7 +9528,7 @@ Requested entity doesn't exist in the state
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1112
+lumina\_node\_wasm.d.ts:1116
 
 ***
 
@@ -9480,7 +9540,7 @@ Called a branch of a code which is currently not supported
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1108
+lumina\_node\_wasm.d.ts:1112
 
 ***
 
@@ -9492,7 +9552,7 @@ Gas exceeded
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1004
+lumina\_node\_wasm.d.ts:1008
 
 ***
 
@@ -9504,7 +9564,7 @@ Packing a protobuf message to Any failed
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1092
+lumina\_node\_wasm.d.ts:1096
 
 ***
 
@@ -9516,7 +9576,7 @@ Node recovered from panic
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1128
+lumina\_node\_wasm.d.ts:1132
 
 ***
 
@@ -9528,7 +9588,7 @@ cannot use parity shares namespace ID
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1160
+lumina\_node\_wasm.d.ts:1164
 
 ***
 
@@ -9540,7 +9600,7 @@ failure to parse a transaction from its protobuf representation
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1196
+lumina\_node\_wasm.d.ts:1200
 
 ***
 
@@ -9552,7 +9612,19 @@ cannot use reserved namespace IDs
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1132
+lumina\_node\_wasm.d.ts:1136
+
+***
+
+#### ShareVersionMismatch
+
+> **ShareVersionMismatch**: `11141`
+
+share version of blob and its respective MsgPayForBlobs differ
+
+##### Defined in
+
+lumina\_node\_wasm.d.ts:1254
 
 ***
 
@@ -9576,7 +9648,7 @@ cannot use tail padding namespace ID
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1164
+lumina\_node\_wasm.d.ts:1168
 
 ***
 
@@ -9588,7 +9660,7 @@ Too many signatures
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1016
+lumina\_node\_wasm.d.ts:1020
 
 ***
 
@@ -9602,7 +9674,7 @@ TotalBlobSize is deprecated, use BlobsTooLarge instead.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1238
+lumina\_node\_wasm.d.ts:1242
 
 ***
 
@@ -9614,7 +9686,31 @@ Cannot parse a transaction
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:968
+lumina\_node\_wasm.d.ts:972
+
+***
+
+#### TxExceedsMaxSDKMessages
+
+> **TxExceedsMaxSDKMessages**: `11143`
+
+transaction exceeds maximum allowed SDK message count
+
+##### Defined in
+
+lumina\_node\_wasm.d.ts:1262
+
+***
+
+#### TxExceedsMaxSize
+
+> **TxExceedsMaxSize**: `11142`
+
+transaction size exceeds maximum allowed limit
+
+##### Defined in
+
+lumina\_node\_wasm.d.ts:1258
 
 ***
 
@@ -9626,7 +9722,7 @@ Tx already exists in the mempool
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1036
+lumina\_node\_wasm.d.ts:1040
 
 ***
 
@@ -9638,7 +9734,7 @@ cannot use transaction namespace ID
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1168
+lumina\_node\_wasm.d.ts:1172
 
 ***
 
@@ -9650,7 +9746,7 @@ Tx rejected due to an explicitly set timeout height
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1080
+lumina\_node\_wasm.d.ts:1084
 
 ***
 
@@ -9662,7 +9758,7 @@ Tx is too large
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1044
+lumina\_node\_wasm.d.ts:1048
 
 ***
 
@@ -9674,7 +9770,20 @@ Request without sufficient authorization is handled
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:976
+lumina\_node\_wasm.d.ts:980
+
+***
+
+#### Unknown
+
+> **Unknown**: `999999`
+
+Code not known to lumina, or a known code from a different codespace
+(e.g. code 5 from `bank` is not `InsufficientFunds`)
+
+##### Defined in
+
+lumina\_node\_wasm.d.ts:1283
 
 ***
 
@@ -9686,7 +9795,7 @@ Address is unknown
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:996
+lumina\_node\_wasm.d.ts:1000
 
 ***
 
@@ -9698,7 +9807,7 @@ Unknown extension options.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1084
+lumina\_node\_wasm.d.ts:1088
 
 ***
 
@@ -9710,7 +9819,7 @@ Request is unknown
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:984
+lumina\_node\_wasm.d.ts:988
 
 ***
 
@@ -9722,7 +9831,7 @@ Unpacking a protobuf message from Any failed
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1096
+lumina\_node\_wasm.d.ts:1100
 
 ***
 
@@ -9734,7 +9843,7 @@ unsupported share version
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1176
+lumina\_node\_wasm.d.ts:1180
 
 ***
 
@@ -9746,7 +9855,7 @@ Key password is invalid
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1052
+lumina\_node\_wasm.d.ts:1056
 
 ***
 
@@ -9758,7 +9867,7 @@ Account sequence defined in the signer info doesn't match the account's actual s
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1088
+lumina\_node\_wasm.d.ts:1092
 
 ***
 
@@ -9770,7 +9879,7 @@ cannot use zero blob size
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:1180
+lumina\_node\_wasm.d.ts:1184
 
 
 <a name="enumerationsnetworkmd"></a>
@@ -9795,7 +9904,7 @@ Arabica testnet.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2190
+lumina\_node\_wasm.d.ts:2227
 
 ***
 
@@ -9807,7 +9916,7 @@ Celestia mainnet.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2186
+lumina\_node\_wasm.d.ts:2223
 
 ***
 
@@ -9819,7 +9928,7 @@ Mocha testnet.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2194
+lumina\_node\_wasm.d.ts:2231
 
 ***
 
@@ -9831,7 +9940,7 @@ Private local network.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2198
+lumina\_node\_wasm.d.ts:2235
 
 
 <a name="enumerationssignaturemodemd"></a>
@@ -9852,7 +9961,7 @@ lumina\_node\_wasm.d.ts:2198
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2634
+lumina\_node\_wasm.d.ts:2671
 
 ***
 
@@ -9862,7 +9971,7 @@ lumina\_node\_wasm.d.ts:2634
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2633
+lumina\_node\_wasm.d.ts:2670
 
 
 <a name="enumerationstxprioritymd"></a>
@@ -9887,7 +9996,7 @@ Estimated gas price is the price at the start of the top 10% of transactions’ 
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2818
+lumina\_node\_wasm.d.ts:2855
 
 ***
 
@@ -9899,7 +10008,7 @@ Estimated gas price is the value at the end of the lowest 10% of gas prices from
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2810
+lumina\_node\_wasm.d.ts:2847
 
 ***
 
@@ -9911,7 +10020,7 @@ Estimated gas price is the mean of all gas prices from the last 5 blocks.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2814
+lumina\_node\_wasm.d.ts:2851
 
 
 <a name="enumerationstxstatusmd"></a>
@@ -9936,7 +10045,7 @@ The transaction was committed into the block.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2903
+lumina\_node\_wasm.d.ts:2940
 
 ***
 
@@ -9948,7 +10057,7 @@ The transaction was evicted from the mempool.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2895
+lumina\_node\_wasm.d.ts:2932
 
 ***
 
@@ -9960,7 +10069,7 @@ The transaction is still pending.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2891
+lumina\_node\_wasm.d.ts:2928
 
 ***
 
@@ -9972,7 +10081,7 @@ The transaction was rejected
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2899
+lumina\_node\_wasm.d.ts:2936
 
 ***
 
@@ -9984,7 +10093,7 @@ The transaction is not known to the node, it could be never sent.
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:2887
+lumina\_node\_wasm.d.ts:2924
 
 
 <a name="enumerationsvotetypemd"></a>
@@ -10009,7 +10118,7 @@ Precommit
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3056
+lumina\_node\_wasm.d.ts:3093
 
 ***
 
@@ -10021,7 +10130,7 @@ Prevote
 
 ##### Defined in
 
-lumina\_node\_wasm.d.ts:3052
+lumina\_node\_wasm.d.ts:3089
 
 # Functions
 
@@ -10052,7 +10161,7 @@ A helper to encode the SignDoc with protobuf to get bytes to sign directly.
 
 ### Defined in
 
-lumina\_node\_wasm.d.ts:3062
+lumina\_node\_wasm.d.ts:3099
 
 
 <a name="functionssetup_loggingmd"></a>
@@ -10075,7 +10184,7 @@ Set up a logging layer that direct logs to the browser's console.
 
 ### Defined in
 
-lumina\_node\_wasm.d.ts:3067
+lumina\_node\_wasm.d.ts:3104
 
 
 <a name="globalsmd"></a>

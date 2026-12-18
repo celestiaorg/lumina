@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/lumina-node-v1.3.0...lumina-node-v1.5.0) - 2026-12-17
+
+### Added
+
+- *(node)* dial AutoTLS Secure WebSocket addresses of bootnodes ([#1210](https://github.com/celestiaorg/lumina/pull/1210))
+
+### Fixed
+
+- *(node)* [**breaking**] point Mocha at mocha-5 and its bootstrappers ([#1207](https://github.com/celestiaorg/lumina/pull/1207))
+- *(node)* bound shrex responses by the DAH before decoding ([#1182](https://github.com/celestiaorg/lumina/pull/1182))
+- *(types,node)* tighten sample/EDS bounds checks and sync anchoring ([#1165](https://github.com/celestiaorg/lumina/pull/1165))
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+- *(node)* anchor prune_two_equal_batches timing to Pruner start ([#1133](https://github.com/celestiaorg/lumina/pull/1133))
+
 ### ⚠️ Breaking changes
 
 This is a minor release, but it has these breaking changes. Check them before you upgrade.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/celestia-grpc-macros-v1.3.0...celestia-grpc-macros-v1.5.0) - 2026-12-17
+
+### Fixed
+
+- *(grpc)* open a new HTTP/2 connection after a request timeout ([#1180](https://github.com/celestiaorg/lumina/pull/1180))
+
 ## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-grpc-macros-v1.2.0...celestia-grpc-macros-v1.3.0) - 2026-10-05
 
 ### Other

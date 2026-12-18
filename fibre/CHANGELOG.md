@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/celestia-fibre-v1.3.0...celestia-fibre-v1.5.0) - 2026-12-17
+
+### Added
+
+- *(rpc)* correlate HTTP timeouts with proxy logs by request ID ([#1214](https://github.com/celestiaorg/lumina/pull/1214))
+- *(fibre)* [**breaking**] make rustls crypto provider selectable on native ([#1155](https://github.com/celestiaorg/lumina/pull/1155))
+
+### Fixed
+
+- *(rpc)* open a new HTTP connection after a request timeout ([#1179](https://github.com/celestiaorg/lumina/pull/1179))
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+
 ### ⚠️ Breaking changes
 
 This is a minor release, but it has these breaking changes. Check them before you upgrade.
