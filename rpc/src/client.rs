@@ -33,6 +33,7 @@ mod native {
     use tokio::sync::RwLock;
     use tower::util::MapRequest;
     use tower::{Layer, ServiceBuilder};
+    use tower_http::decompression::{Decompression, DecompressionLayer};
     use tracing::{debug, warn};
 
     use crate::Error;
@@ -50,7 +51,7 @@ mod native {
         static CLIENT_REQUEST_ID: u64;
     }
 
-    type RequestIdService = MapRequest<HttpBackend, fn(HttpRequest) -> HttpRequest>;
+    type RequestIdService = MapRequest<Decompression<HttpBackend>, fn(HttpRequest) -> HttpRequest>;
     type RpcHttpClient = HttpClient<RpcLogger<RpcService<RequestIdService>>>;
 
     /// Json RPC client.
@@ -441,7 +442,12 @@ mod native {
         if let Some(timeout) = connect_timeout {
             builder = builder.connect_timeout(timeout);
         }
-        let middleware = ServiceBuilder::new().map_request(set_request_id as fn(_) -> _);
+        // Blob responses are multi-MB base64 JSON. Ask for gzip and decode it,
+        // so a server that compresses sends fewer bytes over slow paths.
+        // `max_response_size` still applies to the decoded body.
+        let middleware = ServiceBuilder::new()
+            .map_request(set_request_id as fn(_) -> _)
+            .layer(DecompressionLayer::new().gzip(true));
         Ok(builder.set_http_middleware(middleware))
     }
 
@@ -1103,6 +1109,49 @@ mod native {
 
             let expected = format!("celestia-rpc/{}", env!("CARGO_PKG_VERSION"));
             assert_eq!(server.await.unwrap().as_deref(), Some(expected.as_str()));
+        }
+
+        /// Blob responses are multi-MB base64 JSON. The client asks for gzip
+        /// and decodes it, so a server that compresses sends fewer bytes.
+        #[tokio::test]
+        async fn http_accepts_and_decodes_gzip() {
+            use std::io::Write;
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                // Only the request head is needed.
+                while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                    let n = stream.read(&mut chunk).await.unwrap();
+                    buf.extend_from_slice(&chunk[..n]);
+                }
+                let head = String::from_utf8_lossy(&buf).to_ascii_lowercase();
+                let accept = head
+                    .lines()
+                    .find_map(|l| l.strip_prefix("accept-encoding: "))
+                    .unwrap_or("")
+                    .to_owned();
+                let body = serde_json::json!({ "jsonrpc": "2.0", "id": 0, "result": accept });
+                let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                gz.write_all(body.to_string().as_bytes()).unwrap();
+                let gz = gz.finish().unwrap();
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-encoding: gzip\r\ncontent-length: {}\r\n\r\n",
+                    gz.len()
+                );
+                stream.write_all(head.as_bytes()).await.unwrap();
+                stream.write_all(&gz).await.unwrap();
+            });
+
+            let client = Client::new(&url, None, None, Some(Duration::from_secs(5)))
+                .await
+                .unwrap();
+            let accept: String = client.request("test", Vec::<u8>::new()).await.unwrap();
+            assert!(accept.contains("gzip"), "Accept-Encoding was {accept:?}");
         }
 
         /// Reproduces a stalled HTTP/2 connection: the server accepts the
