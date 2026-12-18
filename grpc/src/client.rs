@@ -294,6 +294,8 @@ impl GrpcClient {
                             .timeout
                             .unwrap_or_else(|| Duration::from_secs(30));
                         request.set_timeout(request_timeout);
+                        let client_request_id =
+                            crate::grpc::set_client_request_id("broadcast_tx", &mut request);
 
                         // Taken before waiting for readiness, which the
                         // timeout below also covers.
@@ -319,7 +321,9 @@ impl GrpcClient {
                         #[cfg(target_arch = "wasm32")]
                         let future = send_wrapper::SendWrapper::new(future);
 
-                        match lumina_utils::time::timeout(request_timeout, future).await {
+                        let result = match lumina_utils::time::timeout(request_timeout, future)
+                            .await
+                        {
                             Ok(Ok(response)) => crate::grpc::FromGrpcResponse::try_from_response(
                                 response.into_inner(),
                             ),
@@ -333,7 +337,15 @@ impl GrpcClient {
                                     "request timed out",
                                 )))
                             }
+                        };
+                        if let Err(error) = &result {
+                            crate::grpc::log_failed_request(
+                                "broadcast_tx",
+                                client_request_id,
+                                error,
+                            );
                         }
+                        result
                     }
                 })
                 .await
