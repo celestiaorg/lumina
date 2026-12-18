@@ -3,7 +3,6 @@
 use libfuzzer_sys::{arbitrary, arbitrary::Unstructured, fuzz_target};
 use nmt_rs::{
     simple_merkle::{
-        db::MemDb,
         proof::Proof,
         tree::{MerkleHash, MerkleTree},
     },
@@ -13,7 +12,7 @@ use nmt_rs_fuzz::{collect_nodes, is_run, raw_leaves, subrange};
 use sha2::Sha256;
 use tendermint::merkle::simple_hash_from_byte_vectors;
 
-type TmTree = MerkleTree<MemDb<[u8; 32]>, TmSha2Hasher>;
+type TmTree = MerkleTree<TmSha2Hasher>;
 type TmProof = Proof<TmSha2Hasher>;
 
 fn leaf_hash(data: &[u8]) -> [u8; 32] {

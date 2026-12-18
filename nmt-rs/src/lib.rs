@@ -1255,7 +1255,7 @@ mod tests {
                 .unwrap();
         }
 
-        let mut tree = MerkleTree::<MemDb<[u8; 32]>, TmSha2Hasher>::new();
+        let mut tree = MerkleTree::<TmSha2Hasher>::new();
         for leaf in [b"a", b"b", b"c"] {
             tree.push_raw_leaf(leaf);
         }

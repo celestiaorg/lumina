@@ -2,7 +2,6 @@
 
 use nmt_rs::{
     simple_merkle::{
-        db::MemDb,
         error::RangeProofError,
         proof::Proof,
         tree::{MerkleHash, MerkleTree},
@@ -12,7 +11,7 @@ use nmt_rs::{
 use sha2::Sha256;
 use tendermint::merkle::simple_hash_from_byte_vectors;
 
-type TmTree = MerkleTree<MemDb<[u8; 32]>, TmSha2Hasher>;
+type TmTree = MerkleTree<TmSha2Hasher>;
 
 fn leaf_data(n: usize) -> Vec<Vec<u8>> {
     (0..n).map(|i| format!("leaf_{i}").into_bytes()).collect()

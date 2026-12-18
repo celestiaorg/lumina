@@ -5,7 +5,7 @@ use core::fmt::Debug;
 use borsh::{BorshDeserialize, BorshSerialize};
 use libfuzzer_sys::{arbitrary, arbitrary::Unstructured, fuzz_target};
 use nmt_rs::{
-    simple_merkle::{db::MemDb, proof::Proof, tree::MerkleTree},
+    simple_merkle::{proof::Proof, tree::MerkleTree},
     TmSha2Hasher,
 };
 use nmt_rs_fuzz::{check_untrusted, subrange, Hash, NsProof, TreeCase};
@@ -152,7 +152,7 @@ fn honest(input: &mut Unstructured<'_>, format: Format) -> arbitrary::Result<()>
     }
 
     // Plain merkle proofs over the same leaves
-    let mut tree = MerkleTree::<MemDb<[u8; 32]>, TmSha2Hasher>::new();
+    let mut tree = MerkleTree::<TmSha2Hasher>::new();
     for (_, data) in &case.leaves {
         tree.push_raw_leaf(data);
     }
