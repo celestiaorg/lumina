@@ -367,8 +367,8 @@ where
         // Sanity check. This will always be true because:
         // - At the top level, the working_range is the tree size, and we handle sizes 0 and 1 as
         // special cases
-        // - When recursing, working_range of length 1 is a base case (we just return the leaf),
-        // so we will never recurse on it
+        // - We only recurse into a subtree that partly overlaps the new range, which a single leaf
+        // can't do
         assert!(working_range.len() > 1);
 
         let split_point = next_smaller_po2(working_range.len()) + working_range.start;
@@ -382,24 +382,20 @@ where
                 params.leaves_start_idx,
             )?;
             out.push(sibling.clone());
+        } else if params.narrowed_leaf_range.start <= working_range.start
+            && params.narrowed_leaf_range.end >= split_point
+        {
+            // The left subtree lies within the new range, so it contributes no proof nodes. Not
+            // recursing into it keeps narrowing logarithmic in the size of the claimed range.
         } else {
-            let subtree_size = split_point - working_range.start;
-            assert!(subtree_size > 0); // sanity check: since working_range > 1, each sub-tree must be >= 1
-            if subtree_size == 1 {
-                // If it's a leaf, do nothing
-                let index = working_range.start;
-                // Sanity check: if this fails, there's a bug in calculating the range limits and
-                // indices somewhere
-                assert!(params.narrowed_leaf_range.contains(&index));
-            } else {
-                // Else, recurse
-                self.narrow_range_proof_inner(
-                    params,
-                    working_range.start..split_point,
-                    current_proof,
-                    out,
-                )?;
-            }
+            // The left subtree partly overlaps the new range. A single leaf can't partly overlap
+            // it, so the subtree has at least two leaves and we can recurse.
+            self.narrow_range_proof_inner(
+                params,
+                working_range.start..split_point,
+                current_proof,
+                out,
+            )?;
         }
 
         // If the right subtree doesn't overlap with the new leaf, get its root and add it to the proof
@@ -416,22 +412,18 @@ where
                 right_leaves_start_idx,
             )?;
             out.push(sibling.clone());
+        } else if params.narrowed_leaf_range.start <= split_point
+            && params.narrowed_leaf_range.end >= working_range.end
+        {
+            // Similarly, the right subtree lies within the new range
         } else {
-            let subtree_size = working_range.end - split_point;
-            assert!(subtree_size > 0); // sanity check - see left subtree explanation
-            if subtree_size == 1 {
-                // If it's a leaf, do nothing
-                let index = split_point;
-                assert!(params.narrowed_leaf_range.contains(&index)); // sanity check - see left subtree explanation
-            } else {
-                // Else, recurse
-                self.narrow_range_proof_inner(
-                    params,
-                    split_point..working_range.end,
-                    current_proof,
-                    out,
-                )?;
-            }
+            // The right subtree partly overlaps the new range, see above.
+            self.narrow_range_proof_inner(
+                params,
+                split_point..working_range.end,
+                current_proof,
+                out,
+            )?;
         }
 
         Ok(())

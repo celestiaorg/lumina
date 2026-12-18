@@ -171,7 +171,11 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
-      - name: Fuzz malformed_proofs
-        run: cargo +nightly fuzz run --target x86_64-unknown-linux-gnu malformed_proofs -- -max_total_time=25
-      - name: Fuzz namespace_proofs
-        run: cargo +nightly fuzz run --target x86_64-unknown-linux-gnu namespace_proofs -- -max_total_time=25
+      # Runs every target `cargo fuzz list` reports, so new targets are fuzzed without editing CI
+      - name: Fuzz all targets
+        run: |
+          for target in $(cargo +nightly fuzz list); do
+            echo "::group::$target"
+            cargo +nightly fuzz run --target x86_64-unknown-linux-gnu "$target" -- -max_total_time=25
+            echo "::endgroup::"
+          done
