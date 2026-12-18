@@ -8,9 +8,10 @@
 
 An implementation of a namespaced merkle tree in Rust.
 
-## Warning
+## Used by
 
-This code has not been audited, and may contain critical vulnerabilities. Do not attempt to use in production.
+- [Lumina](https://github.com/celestiaorg/lumina): Rust implementation of a Celestia node (`celestia-types`, `celestia-rpc`)
+- [Sovereign SDK](https://github.com/Sovereign-Labs/sovereign-sdk): framework for building rollups
 
 ## Functionality
 
