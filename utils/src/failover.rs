@@ -41,8 +41,8 @@ tokio::task_local! {
     static FAILED_REQUEST: Cell<Option<(String, u64)>>;
 }
 
-/// Attach request details to the current attempt's network warning. Returns
-/// false outside [`Failover::run`], where the caller must log its own error.
+/// Attach request details to the failover warning. Recovery probes discard
+/// these details. Returns false when the caller must log its own error.
 pub fn record_failed_request(method: &str, client_request_id: u64) -> bool {
     FAILED_REQUEST
         .try_with(|slot| slot.set(Some((method.to_owned(), client_request_id))))
@@ -327,16 +327,13 @@ impl<C, E> Failover<C, E> {
                     return Ok(value);
                 }
                 Err(err) if (self.is_network_error)(&err) => {
-                    if let Some((method, client_request_id)) =
-                        attempt.take_value().and_then(Cell::into_inner)
-                    {
-                        warn!(
-                            method, %client_request_id, error = %err,
-                            "failover: endpoint {} network error: {err}", slot.label
-                        );
-                    } else {
-                        warn!("failover: endpoint {} network error: {err}", slot.label);
-                    }
+                    let (method, id) = attempt.take_value().and_then(Cell::into_inner).unzip();
+                    warn!(
+                        method,
+                        client_request_id = id.map(tracing::field::display),
+                        error = %err,
+                        "failover: endpoint {} network error", slot.label
+                    );
                     slot.set_healthy(false);
                     last_err = Some(err);
                     continue;
@@ -409,7 +406,8 @@ impl<C, E> Failover<C, E> {
         F: Fn(Arc<C>) -> Fut,
         Fut: std::future::Future<Output = Option<i64>>,
     {
-        (timeout(self.probe_timeout, probe(client)).await).unwrap_or(None)
+        let probe = FAILED_REQUEST.scope(Cell::new(None), probe(client));
+        timeout(self.probe_timeout, probe).await.unwrap_or(None)
     }
 }
 
