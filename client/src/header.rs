@@ -22,31 +22,23 @@ impl HeaderApi {
 
     /// Returns the latest header synchronized by the node.
     pub async fn head(&self) -> Result<ExtendedHeader> {
-        let header = self.inner.rpc.header_local_head().await?;
-        header.validate()?;
-        Ok(header)
+        Ok(self.inner.rpc.header_local_head().await?)
     }
 
     /// Returns the latest header announced in the network.
     pub async fn network_head(&self) -> Result<ExtendedHeader> {
-        let header = self.inner.rpc.header_network_head().await?;
-        header.validate()?;
-        Ok(header)
+        Ok(self.inner.rpc.header_network_head().await?)
     }
 
     /// Returns the header of the given hash from the node's header store.
     pub async fn get_by_hash(&self, hash: Hash) -> Result<ExtendedHeader> {
-        let header = self.inner.rpc.header_get_by_hash(hash).await?;
-        header.validate()?;
-        Ok(header)
+        Ok(self.inner.rpc.header_get_by_hash(hash).await?)
     }
 
     /// Returns the header at the given height, if it is
     /// currently available.
     pub async fn get_by_height(&self, height: u64) -> Result<ExtendedHeader> {
-        let header = self.inner.rpc.header_get_by_height(height).await?;
-        header.validate()?;
-        Ok(header)
+        self.inner.get_header_validated(height).await
     }
 
     /// Returns the given range headers from the node and verifies that they
@@ -66,10 +58,6 @@ impl HeaderApi {
             .header_get_range_by_height(from.clone(), to)
             .await?;
 
-        for header in &headers {
-            header.validate()?;
-        }
-
         from.verify_adjacent_range(&headers)?;
 
         Ok(headers)
@@ -77,9 +65,7 @@ impl HeaderApi {
 
     /// Blocks until the header at the given height has been synced by the node.
     pub async fn wait_for_height(&self, height: u64) -> Result<ExtendedHeader> {
-        let header = self.inner.rpc.header_wait_for_height(height).await?;
-        header.validate()?;
-        Ok(header)
+        Ok(self.inner.rpc.header_wait_for_height(height).await?)
     }
 
     /// Returns the current state of the node's Syncer.
