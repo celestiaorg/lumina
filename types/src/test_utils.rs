@@ -923,15 +923,21 @@ fn hash_and_sign(header: &mut ExtendedHeader, signing_key: &SigningKey) {
         .vote_sign_bytes(&header.header.chain_id, 0)
         .unwrap();
     let sig = signing_key.sign(&vote_sign).to_bytes();
+    let pub_key = PublicKey::from_raw_ed25519(&signing_key.verifying_key().to_bytes()).unwrap();
 
     match header.commit.signatures[0] {
         CommitSig::BlockIdFlagAbsent => {}
         CommitSig::BlockIdFlagNil {
-            ref mut signature, ..
+            ref mut validator_address,
+            ref mut signature,
+            ..
         }
         | CommitSig::BlockIdFlagCommit {
-            ref mut signature, ..
+            ref mut validator_address,
+            ref mut signature,
+            ..
         } => {
+            *validator_address = tendermint::account::Id::from(pub_key);
             *signature = Some(Signature::new(sig).unwrap().unwrap());
         }
     }

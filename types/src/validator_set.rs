@@ -73,17 +73,26 @@ impl ValidatorSetExt for Set {
             .zip(commit.signatures.iter())
             .enumerate()
         {
-            let signature = match commit_sig {
+            let (validator_address, signature) = match commit_sig {
                 CommitSig::BlockIdFlagCommit {
+                    validator_address,
                     signature: Some(sig),
                     ..
-                } => sig,
+                } => (validator_address, sig),
                 CommitSig::BlockIdFlagCommit { .. } => {
                     bail_verification!("No signature in CommitSig");
                 }
                 // not commiting for the block
                 _ => continue,
             };
+            // Signatures are matched to validators by index, so the address in
+            // the signature must name the validator at that index.
+            if *validator_address != validator.address {
+                bail_verification!(
+                    "wrong validator address in commit signature {idx}: expected {}, got {validator_address}",
+                    validator.address,
+                );
+            }
             let vote_sign = commit.vote_sign_bytes(chain_id, idx)?;
             validator.verify_signature::<Verifier>(&vote_sign, signature)?;
 
@@ -448,6 +457,28 @@ mod tests {
                 &commit,
             )
             .unwrap();
+    }
+
+    #[test]
+    fn verify_commit_light_validator_address_mismatch() {
+        let mut commit = sample_commit();
+        let val_set = sample_validator_set();
+        // The signature stays valid: validator_address is not part of the sign bytes.
+        let CommitSig::BlockIdFlagCommit {
+            validator_address, ..
+        } = &mut commit.signatures[0]
+        else {
+            panic!("expected a commit signature");
+        };
+        *validator_address = account::Id::new([0xde; 20]);
+
+        val_set
+            .verify_commit_light(
+                &"private".to_string().try_into().unwrap(),
+                &1u32.into(),
+                &commit,
+            )
+            .unwrap_err();
     }
 
     #[test]
