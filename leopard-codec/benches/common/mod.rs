@@ -3,7 +3,7 @@
 
 use std::iter;
 
-use rand::{rngs::StdRng, RngCore, SeedableRng};
+use rand::{RngCore, SeedableRng, rngs::StdRng};
 
 /// Celestia share size.
 pub const SHARE_SIZE: usize = 512;

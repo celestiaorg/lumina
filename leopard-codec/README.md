@@ -1,9 +1,6 @@
 # Leopard codec
 
-[![CI](https://github.com/celestiaorg/leopard-codec/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/celestiaorg/leopard-codec/actions/workflows/ci.yml?query=branch%3Amain)
 [![Crates.io](https://img.shields.io/crates/v/leopard-codec.svg)](https://crates.io/crates/leopard-codec)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![Coverage](https://codecov.io/gh/celestiaorg/leopard-codec/branch/main/graph/badge.svg)](https://codecov.io/gh/celestiaorg/leopard-codec)
 
 This is a Rust rewrite of a Go `O(n*log n)` implementation of Reed-Solomon codes,
 ported from the [klauspost/reedsolomon](https://github.com/klauspost/reedsolomon),
@@ -62,11 +59,3 @@ The same comparison on arbitrary input can be fuzzed with [cargo-fuzz](https://g
 ```sh
 cargo +nightly fuzz run differential -- -rss_limit_mb=4096
 ```
-
-## Contributing
-
-We welcome contributions! Please fork the repository and submit a pull request.
-
-## License
-
-Leopard codec is licensed under the Apache 2.0 License. See the [LICENSE](./LICENSE) file for more details.

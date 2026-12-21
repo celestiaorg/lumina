@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Raised the minimum supported Rust version to 1.89 for leopard-codec 0.4.1.
+
 ## [0.4.1](https://github.com/celestiaorg/leopard-codec/compare/leopard-codec-v0.4.0...leopard-codec-v0.4.1) - 2026-12-11
 
 ### Other

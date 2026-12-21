@@ -1,12 +1,12 @@
 [package]
 name = "leopard-codec"
 version = "0.4.1"
-edition = "2021"
-authors = ["Celestia"]
+edition.workspace = true
+authors = ["Celestia <contact@celestia.org>"]
 description = "Implementation of Reed-Solomon codes using leopard algorithm"
 license = "Apache-2.0"
 homepage = "https://celestia.org"
-repository = "https://github.com/celestiaorg/leopard-codec"
+repository = "https://github.com/celestiaorg/lumina"
 readme = "README.md"
 rust-version = "1.89"
 # crates.io is limited to 5 keywords and 5 categories
@@ -16,13 +16,13 @@ categories = ["encoding"]
 
 [dependencies]
 reed-solomon-simd = { version = "3.1", default-features = false }
-thiserror = { version = "2", default-features = false }
+thiserror.workspace = true
 
 [dev-dependencies]
-criterion = { version = "0.7", default-features = false, features = ["rayon", "cargo_bench_support"] }
+criterion = { workspace = true, features = ["rayon", "cargo_bench_support"] }
 go-leopard = { path = "go-leopard" }
 proptest = "1"
-rand = "0.9"
+rand.workspace = true
 test-strategy = "0.4"
 
 [features]
@@ -49,12 +49,6 @@ harness = false
 name = "kernels"
 harness = false
 required-features = ["bench-internals"]
-
-[workspace]
-members = ["go-leopard"]
-
-[profile.test]
-opt-level = 3
 
 [lints.rust]
 # `--cfg leopard_no_simd` turns the SIMD kernels off, to test the scalar ones.

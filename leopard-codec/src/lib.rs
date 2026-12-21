@@ -1155,8 +1155,8 @@ fn slice_xor(input: &[u8], output: &mut [u8]) {
 mod tests {
     use std::panic::catch_unwind;
 
-    use rand::{rngs::StdRng, seq::index, Fill, Rng, SeedableRng};
-    use test_strategy::{proptest, Arbitrary};
+    use rand::{Rng, SeedableRng, rngs::StdRng, seq::index};
+    use test_strategy::{Arbitrary, proptest};
 
     use super::*;
 
@@ -1254,7 +1254,7 @@ mod tests {
 
         let expected = shards.clone();
 
-        let missing_shards = rng.random_range(1..=parity_shards);
+        let missing_shards = rng.gen_range(1..=parity_shards);
         for idx in index::sample(&mut rng, total_shards, missing_shards) {
             shards[idx] = vec![];
         }
@@ -1736,7 +1736,7 @@ mod tests {
                 // only the first mtrunc elements are non-zero
                 let mut expected = vec![0; m];
                 for x in &mut expected[..mtrunc] {
-                    *x = rng.random_range(0..ORDER);
+                    *x = rng.gen_range(0..ORDER);
                 }
                 let mut data: Vec<u8> = expected.iter().map(|&x| x as u8).collect();
 
@@ -1769,10 +1769,10 @@ mod tests {
 
         for n in (1..=ORDER.ilog2()).map(|bits| 1usize << bits) {
             for _ in 0..100 {
-                let mtrunc = rng.random_range(1..=n);
+                let mtrunc = rng.gen_range(1..=n);
                 let mut err_locs = vec![0u8; n];
                 for err_loc in &mut err_locs[..mtrunc] {
-                    *err_loc = rng.random_range(0..2);
+                    *err_loc = rng.gen_range(0..2);
                 }
 
                 let mut expected = err_locs.clone();
@@ -2327,7 +2327,7 @@ mod tests {
         (0..shards)
             .map(|_| {
                 let mut shard = vec![0; shard_size];
-                Fill::fill(shard.as_mut_slice(), rng);
+                rng.fill(shard.as_mut_slice());
                 shard
             })
             .collect()

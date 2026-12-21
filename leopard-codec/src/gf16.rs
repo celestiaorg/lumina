@@ -15,7 +15,7 @@ use reed_solomon_simd::engine::tables::get_log_walsh;
 use reed_solomon_simd::engine::utils::xor_within;
 use reed_solomon_simd::engine::{DefaultEngine, Engine, ShardsRefMut};
 
-use crate::{aligned, chunk_size, put_work_mem, take_work_mem, Field};
+use crate::{Field, aligned, chunk_size, put_work_mem, take_work_mem};
 
 /// Finite field order: Number of elements in the field
 pub(crate) const ORDER: usize = 1 << 16;

@@ -1,7 +1,7 @@
 use std::array;
 use std::sync::LazyLock;
 
-use crate::{add_mod, fwht, mul_log, BITS, MODULUS, ORDER};
+use crate::{BITS, MODULUS, ORDER, add_mod, fwht, mul_log};
 
 include!(concat!(env!("OUT_DIR"), "/table.rs"));
 

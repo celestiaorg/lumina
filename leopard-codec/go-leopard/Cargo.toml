@@ -1,11 +1,11 @@
 [package]
 name = "go-leopard"
 version = "0.1.0"
-edition = "2021"
+edition.workspace = true
 publish = false
 
 [dependencies]
-thiserror = "2"
+thiserror.workspace = true
 
 [build-dependencies]
 bindgen = "0.72"

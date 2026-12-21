@@ -9,7 +9,7 @@ use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 mod common;
-use common::{eds_layout, extend, parity, random_shards, without_data, SHARE_SIZE};
+use common::{SHARE_SIZE, eds_layout, extend, parity, random_shards, without_data};
 
 /// Runs `setup` untimed and `routine` timed, `warmup` + `iters` times; returns the median.
 fn measure<I, O>(

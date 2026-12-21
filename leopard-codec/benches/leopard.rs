@@ -6,10 +6,10 @@
 
 use std::hint::black_box;
 
-use criterion::{criterion_group, criterion_main, BatchSize, BenchmarkId, Criterion, Throughput};
+use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 
 mod common;
-use common::{eds_layout, extend, parity, random_shards, without_data, SHARE_SIZE};
+use common::{SHARE_SIZE, eds_layout, extend, parity, random_shards, without_data};
 
 struct Shape {
     size: usize,
