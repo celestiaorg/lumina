@@ -1,7 +1,7 @@
 [package]
 name = "nmt-rs"
 version = "0.2.7"
-edition = "2021"
+edition.workspace = true
 rust-version = "1.88"
 description = "A namespaced merkle tree compatible with Celestia"
 license = "MIT OR Apache-2.0"

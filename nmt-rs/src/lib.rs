@@ -365,10 +365,12 @@ where
                     proof.start_idx() as usize,
                 )?;
                 // Then, check that the namespace actually follows the closest sibling
-                if let Some(rightmost_left_sibling) = proof.rightmost_left_sibling() {
-                    if rightmost_left_sibling.max_namespace() >= namespace {
-                        return Err(RangeProofError::MalformedProof("proven namespace must be greater than the namespace of the rightmost left sibling"));
-                    }
+                if let Some(rightmost_left_sibling) = proof.rightmost_left_sibling()
+                    && rightmost_left_sibling.max_namespace() >= namespace
+                {
+                    return Err(RangeProofError::MalformedProof(
+                        "proven namespace must be greater than the namespace of the rightmost left sibling",
+                    ));
                 }
             }
             NamespaceProof::PresenceProof { .. } => {
@@ -444,15 +446,15 @@ pub struct RangeCompleteness {
 
 #[cfg(test)]
 mod tests {
+    use crate::NamespaceMerkleHasher;
     use crate::maybestd::vec::Vec;
     use crate::simple_merkle::error::RangeProofError;
-    use crate::NamespaceMerkleHasher;
     use crate::{
+        CELESTIA_NS_ID_SIZE, NamespaceMerkleTree, NamespacedHash, RangeCompleteness,
+        RangeProofType,
         namespaced_hash::{NamespaceId, NamespacedSha2Hasher},
         nmt_proof::NamespaceProof,
         simple_merkle::proof::Proof,
-        NamespaceMerkleTree, NamespacedHash, RangeCompleteness, RangeProofType,
-        CELESTIA_NS_ID_SIZE,
     };
 
     type DefaultNmt<const NS_ID_SIZE: usize> =
@@ -873,8 +875,8 @@ mod tests {
 
     #[test]
     fn test_range_proof_narrowing_is_logarithmic_in_claimed_range() {
-        use crate::simple_merkle::proof::Proof;
         use crate::TmSha2Hasher;
+        use crate::simple_merkle::proof::Proof;
 
         // Found by fuzzing: narrowing used to visit every leaf of the claimed range, which
         // took minutes for a proof claiming 2^32 leaves
@@ -942,14 +944,18 @@ mod tests {
         let min_namespace = NamespaceId([0; NS_ID_SIZE]);
         let max_namespace = NamespaceId([0xff; NS_ID_SIZE]);
         let (leaves, proof) = tree.get_namespace_with_proof(min_namespace);
-        assert!(proof
-            .verify_complete_namespace(&root, &leaves, min_namespace)
-            .is_ok());
+        assert!(
+            proof
+                .verify_complete_namespace(&root, &leaves, min_namespace)
+                .is_ok()
+        );
 
         let (leaves, proof) = tree.get_namespace_with_proof(max_namespace);
-        assert!(proof
-            .verify_complete_namespace(&root, &leaves, max_namespace)
-            .is_ok());
+        assert!(
+            proof
+                .verify_complete_namespace(&root, &leaves, max_namespace)
+                .is_ok()
+        );
 
         tree.push_leaf(b"some_leaf", max_namespace)
             .expect("can always push max namespace");
@@ -958,19 +964,25 @@ mod tests {
         let (leaves, proof) = tree.get_namespace_with_proof(max_namespace);
         if root.contains::<NamespacedSha2Hasher<NS_ID_SIZE>>(max_namespace) {
             // The tree contains only max namespace leaves, so the root's namespace range covers them
-            assert!(proof
-                .verify_complete_namespace(&root, &leaves, max_namespace)
-                .is_ok());
+            assert!(
+                proof
+                    .verify_complete_namespace(&root, &leaves, max_namespace)
+                    .is_ok()
+            );
         } else {
             // The max namespace is ignored when computing the root's namespace range, so its leaves
             // can't be proven: only an empty proof with no leaves verifies, matching celestiaorg/nmt.
             assert!(proof.is_empty_proof());
-            assert!(proof
-                .verify_complete_namespace(&root, &leaves, max_namespace)
-                .is_err());
-            assert!(proof
-                .verify_complete_namespace(&root, &[] as &[&[u8]], max_namespace)
-                .is_ok());
+            assert!(
+                proof
+                    .verify_complete_namespace(&root, &leaves, max_namespace)
+                    .is_err()
+            );
+            assert!(
+                proof
+                    .verify_complete_namespace(&root, &[] as &[&[u8]], max_namespace)
+                    .is_ok()
+            );
         }
     }
 
@@ -997,9 +1009,10 @@ mod tests {
                 ignore_max_ns: true,
             };
 
-            assert!(tree
-                .verify_namespace(&root, &raw_leaves[range.clone()], namespace, &proof)
-                .is_ok());
+            assert!(
+                tree.verify_namespace(&root, &raw_leaves[range.clone()], namespace, &proof)
+                    .is_ok()
+            );
         }
 
         // Build and check proofs for a bunch of namespaces, including some that are present and some that are absent.
@@ -1238,8 +1251,8 @@ mod tests {
     #[cfg(feature = "borsh")]
     #[test]
     fn test_proofs_borsh_roundtrip() {
-        use crate::simple_merkle::{proof::Proof, tree::MerkleTree};
         use crate::TmSha2Hasher;
+        use crate::simple_merkle::{proof::Proof, tree::MerkleTree};
 
         let mut tree = tree_from_namespace_ids::<8>([1, 2, 2, 4]);
         let root = tree.root();

@@ -1,12 +1,12 @@
 //! Range proofs over the plain (non-namespaced) merkle tree, using the Tendermint hasher.
 
 use nmt_rs::{
+    TmSha2Hasher,
     simple_merkle::{
         error::RangeProofError,
         proof::Proof,
         tree::{MerkleHash, MerkleTree},
     },
-    TmSha2Hasher,
 };
 use sha2::Sha256;
 use tendermint::merkle::simple_hash_from_byte_vectors;

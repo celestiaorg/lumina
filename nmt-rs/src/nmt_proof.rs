@@ -4,12 +4,11 @@
 //! - A range of leaves all exists in the same namespace
 use crate::maybestd::{mem, vec::Vec};
 use crate::{
-    check_proof_completeness,
+    NamespaceMerkleTree, RangeCompleteness, check_proof_completeness,
     namespaced_hash::{NamespaceId, NamespaceMerkleHasher, NamespacedHash},
     simple_merkle::{
         error::RangeProofError, proof::Proof, tree::MerkleHash, utils::compute_num_left_siblings,
     },
-    NamespaceMerkleTree, RangeCompleteness,
 };
 
 /// A proof of some statement about a namespaced merkle tree.

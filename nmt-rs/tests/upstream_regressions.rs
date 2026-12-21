@@ -1,7 +1,7 @@
 use nmt_rs::{
-    simple_merkle::{error::RangeProofError, proof::Proof, tree::MerkleHash},
     NamespaceId, NamespaceMerkleHasher, NamespaceMerkleTree, NamespaceProof, NamespacedHash,
     NamespacedSha2Hasher,
+    simple_merkle::{error::RangeProofError, proof::Proof, tree::MerkleHash},
 };
 
 type Hasher<const N: usize> = NamespacedSha2Hasher<N>;
@@ -48,9 +48,11 @@ fn malformed_empty_proof() -> NamespaceProof<Hasher<1>, 1> {
 #[test]
 fn empty_proof_accepts_absent_namespace_and_empty_leaves() {
     let root = tree::<1>(&[1, 2, 3, 4], true).root();
-    assert!(empty_proof()
-        .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([0]))
-        .is_ok());
+    assert!(
+        empty_proof()
+            .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([0]))
+            .is_ok()
+    );
 }
 
 // Port of TestVerifyNamespace_EmptyProof:
@@ -58,9 +60,11 @@ fn empty_proof_accepts_absent_namespace_and_empty_leaves() {
 #[test]
 fn empty_proof_rejects_extra_siblings_for_present_namespace() {
     let root = tree::<1>(&[1, 2, 3, 4], true).root();
-    assert!(malformed_empty_proof()
-        .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([1]))
-        .is_err());
+    assert!(
+        malformed_empty_proof()
+            .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([1]))
+            .is_err()
+    );
 }
 
 // Port of TestVerifyNamespace_EmptyProof:
@@ -68,9 +72,11 @@ fn empty_proof_rejects_extra_siblings_for_present_namespace() {
 #[test]
 fn empty_proof_rejects_nonempty_leaves_for_absent_namespace() {
     let root = tree::<1>(&[1, 2, 3, 4], true).root();
-    assert!(empty_proof()
-        .verify_complete_namespace(&root, &[b"fabricated"], NamespaceId([0]))
-        .is_err());
+    assert!(
+        empty_proof()
+            .verify_complete_namespace(&root, &[b"fabricated"], NamespaceId([0]))
+            .is_err()
+    );
 }
 
 // Port of TestVerifyNamespace_EmptyProof:
@@ -78,36 +84,44 @@ fn empty_proof_rejects_nonempty_leaves_for_absent_namespace() {
 #[test]
 fn empty_proof_rejects_present_namespace() {
     let root = tree::<1>(&[1, 2, 3, 4], true).root();
-    assert!(empty_proof()
-        .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([1]))
-        .is_err());
+    assert!(
+        empty_proof()
+            .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([1]))
+            .is_err()
+    );
 }
 
 // Port of TestVerifyNamespace_EmptyProof:
 // https://github.com/celestiaorg/nmt/blob/a94d705f3ec953f848cfcfb0cc048c0e690f00d8/proof_test.go#L43-L104
 #[test]
 fn empty_proof_accepts_empty_tree_and_empty_leaves() {
-    assert!(empty_proof()
-        .verify_complete_namespace(&Hasher::<1>::EMPTY_ROOT, NO_LEAVES, NamespaceId([0]))
-        .is_ok());
+    assert!(
+        empty_proof()
+            .verify_complete_namespace(&Hasher::<1>::EMPTY_ROOT, NO_LEAVES, NamespaceId([0]))
+            .is_ok()
+    );
 }
 
 // Port of TestVerifyNamespace_EmptyProof:
 // https://github.com/celestiaorg/nmt/blob/a94d705f3ec953f848cfcfb0cc048c0e690f00d8/proof_test.go#L43-L104
 #[test]
 fn empty_proof_rejects_extra_siblings_for_empty_tree() {
-    assert!(malformed_empty_proof()
-        .verify_complete_namespace(&Hasher::<1>::EMPTY_ROOT, NO_LEAVES, NamespaceId([1]))
-        .is_err());
+    assert!(
+        malformed_empty_proof()
+            .verify_complete_namespace(&Hasher::<1>::EMPTY_ROOT, NO_LEAVES, NamespaceId([1]))
+            .is_err()
+    );
 }
 
 // Port of TestVerifyNamespace_EmptyProof:
 // https://github.com/celestiaorg/nmt/blob/a94d705f3ec953f848cfcfb0cc048c0e690f00d8/proof_test.go#L43-L104
 #[test]
 fn empty_proof_rejects_nonempty_leaves_for_empty_tree() {
-    assert!(empty_proof()
-        .verify_complete_namespace(&Hasher::<1>::EMPTY_ROOT, &[b"fabricated"], NamespaceId([0]))
-        .is_err());
+    assert!(
+        empty_proof()
+            .verify_complete_namespace(&Hasher::<1>::EMPTY_ROOT, &[b"fabricated"], NamespaceId([0]))
+            .is_err()
+    );
 }
 
 // Extension of TestVerifyNamespace_EmptyProof for Rust's saturating range length:
@@ -116,9 +130,11 @@ fn empty_proof_rejects_nonempty_leaves_for_empty_tree() {
 fn empty_tree_rejects_reversed_presence_range_with_siblings() {
     let mut proof = malformed_empty_proof();
     merkle_proof(&mut proof).range.start = 9;
-    assert!(proof
-        .verify_complete_namespace(&Hasher::<1>::EMPTY_ROOT, NO_LEAVES, NamespaceId([1]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&Hasher::<1>::EMPTY_ROOT, NO_LEAVES, NamespaceId([1]))
+            .is_err()
+    );
 }
 
 // Adapted from TestValidateCompleteness_TruncatedProof_RejectsEmptyNodes:
@@ -129,9 +145,11 @@ fn completeness_rejects_empty_siblings_at_nonzero_start() {
     let (leaves, mut proof) = tree.get_namespace_with_proof(NamespaceId([5]));
     assert_eq!(proof.start_idx(), 8);
     merkle_proof(&mut proof).siblings.clear();
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
+            .is_err()
+    );
 }
 
 // Multi-leaf extension of TestValidateCompleteness_TruncatedProof_RejectsEmptyNodes:
@@ -142,9 +160,11 @@ fn completeness_rejects_empty_siblings_for_multiple_leaves() {
     let (leaves, mut proof) = tree.get_namespace_with_proof(NamespaceId([5]));
     assert_eq!(proof.start_idx(), 8);
     merkle_proof(&mut proof).siblings.clear();
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
+            .is_err()
+    );
 }
 
 // Absence extension of TestValidateCompleteness_TruncatedProof_RejectsEmptyNodes:
@@ -155,9 +175,11 @@ fn absence_rejects_empty_siblings_at_nonzero_start() {
     let mut proof = tree.get_namespace_proof(NamespaceId([4]));
     assert_eq!(proof.start_idx(), 8);
     merkle_proof(&mut proof).siblings.clear();
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([4]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([4]))
+            .is_err()
+    );
 }
 
 // Adapted from TestValidateCompleteness_TruncatedProof_RejectsInsufficientNodes:
@@ -168,9 +190,11 @@ fn completeness_rejects_insufficient_siblings() {
     let (leaves, mut proof) = tree.get_namespace_with_proof(NamespaceId([5]));
     assert_eq!(proof.start_idx(), 12);
     merkle_proof(&mut proof).siblings.truncate(1);
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
+            .is_err()
+    );
 }
 
 // Absence extension of TestValidateCompleteness_TruncatedProof_RejectsInsufficientNodes:
@@ -181,9 +205,11 @@ fn absence_rejects_insufficient_siblings() {
     let mut proof = tree.get_namespace_proof(NamespaceId([4]));
     assert_eq!(proof.start_idx(), 12);
     merkle_proof(&mut proof).siblings.truncate(1);
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([4]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([4]))
+            .is_err()
+    );
 }
 
 // Adapted from TestValidateCompleteness_RightSideCheck_StillRejectsSmallNamespace:
@@ -193,9 +219,11 @@ fn completeness_rejects_smaller_namespace_on_right() {
     let mut tree = tree::<1>(&[5, 6], false);
     let (leaves, mut proof) = tree.get_namespace_with_proof(NamespaceId([5]));
     merkle_proof(&mut proof).siblings[0] = leaf(1);
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
+            .is_err()
+    );
 }
 
 // Equal-namespace extension of TestValidateCompleteness_RightSideCheck_StillRejectsSmallNamespace:
@@ -204,12 +232,16 @@ fn completeness_rejects_smaller_namespace_on_right() {
 fn completeness_rejects_omitted_leaf_of_same_namespace_on_right() {
     let mut tree = tree::<1>(&[5, 5], false);
     let (leaves, proof) = tree.get_range_with_proof(0..1);
-    assert!(proof
-        .verify_range(&tree.root(), &leaves, NamespaceId([5]))
-        .is_ok());
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
-        .is_err());
+    assert!(
+        proof
+            .verify_range(&tree.root(), &leaves, NamespaceId([5]))
+            .is_ok()
+    );
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([5]))
+            .is_err()
+    );
 }
 
 // Decode-boundary adaptation of TestVerifyLeafHashes_Err ("corrupt root"):
@@ -242,9 +274,11 @@ fn leaf_hash_verification_rejects_smaller_namespace() {
         NamespaceId([3; 2]),
         leaf::<2>(5).hash(),
     );
-    assert!(proof
-        .verify_range_with_hasher(&tree.root(), &[corrupted], Hasher::with_ignore_max_ns(true))
-        .is_err());
+    assert!(
+        proof
+            .verify_range_with_hasher(&tree.root(), &[corrupted], Hasher::with_ignore_max_ns(true))
+            .is_err()
+    );
 }
 
 // Adapted from TestVerifyLeafHashes_Err ("wrong leafHash: bigger namespace"):
@@ -258,9 +292,11 @@ fn leaf_hash_verification_rejects_larger_namespace() {
         NamespaceId([7; 2]),
         leaf::<2>(5).hash(),
     );
-    assert!(proof
-        .verify_range_with_hasher(&tree.root(), &[corrupted], Hasher::with_ignore_max_ns(true))
-        .is_err());
+    assert!(
+        proof
+            .verify_range_with_hasher(&tree.root(), &[corrupted], Hasher::with_ignore_max_ns(true))
+            .is_err()
+    );
 }
 
 // Decode-boundary adaptation of TestVerifyLeafHashes_Err ("wrong proof.nodes"):
@@ -280,9 +316,11 @@ fn presence_rejects_empty_range_with_leaf() {
     let mut tree = tree::<2>(&[1, 2, 3, 4, 5, 6, 7, 8], true);
     let (leaves, mut proof) = tree.get_namespace_with_proof(NamespaceId([4; 2]));
     merkle_proof(&mut proof).range = 0..0;
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([4; 2]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([4; 2]))
+            .is_err()
+    );
 }
 
 // Port of TestVerifyLeafHashes_Err ("wrong proof range: start > end"):
@@ -293,9 +331,11 @@ fn presence_rejects_reversed_range_with_leaf() {
     let mut tree = tree::<2>(&[1, 2, 3, 4, 5, 6, 7, 8], true);
     let (leaves, mut proof) = tree.get_namespace_with_proof(NamespaceId([4; 2]));
     merkle_proof(&mut proof).range.start = proof.end_idx() + 1;
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([4; 2]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([4; 2]))
+            .is_err()
+    );
 }
 
 // Absence extension of TestVerifyLeafHashes_Err:
@@ -305,9 +345,11 @@ fn absence_rejects_empty_range_with_witness() {
     let mut tree = tree::<1>(&[1, 2, 2, 4], true);
     let mut proof = tree.get_namespace_proof(NamespaceId([3]));
     merkle_proof(&mut proof).range.end = proof.start_idx();
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([3]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([3]))
+            .is_err()
+    );
 }
 
 // Absence extension of TestVerifyLeafHashes_Err:
@@ -317,9 +359,11 @@ fn absence_rejects_reversed_range_with_witness() {
     let mut tree = tree::<1>(&[1, 2, 2, 4], true);
     let mut proof = tree.get_namespace_proof(NamespaceId([3]));
     merkle_proof(&mut proof).range.end = 0;
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([3]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([3]))
+            .is_err()
+    );
 }
 
 // Absence extension of TestVerifyLeafHashes_Err's range/leaf-count validation:
@@ -329,9 +373,11 @@ fn absence_rejects_range_larger_than_witness() {
     let mut tree = tree::<1>(&[1, 2, 2, 4], true);
     let mut proof = tree.get_namespace_proof(NamespaceId([3]));
     merkle_proof(&mut proof).range.end += 1;
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([3]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([3]))
+            .is_err()
+    );
 }
 
 // Port of TestHashNode_ErrorsCheck ("left.maxNs<right.minNs"):
@@ -363,9 +409,11 @@ fn range_verification_rejects_unordered_siblings() {
     let mut tree = tree::<1>(&[1, 2, 3, 4], false);
     let (leaves, mut proof) = tree.get_namespace_with_proof(NamespaceId([2]));
     merkle_proof(&mut proof).siblings[0] = leaf(3);
-    assert!(proof
-        .verify_range(&tree.root(), &leaves, NamespaceId([2]))
-        .is_err());
+    assert!(
+        proof
+            .verify_range(&tree.root(), &leaves, NamespaceId([2]))
+            .is_err()
+    );
 }
 
 // Verifier adaptation of TestHashNode_ErrorsCheck ("left.maxNs>right.minNs"):
@@ -375,9 +423,11 @@ fn complete_namespace_verification_rejects_unordered_siblings() {
     let mut tree = tree::<1>(&[1, 2, 3, 4], false);
     let (leaves, mut proof) = tree.get_namespace_with_proof(NamespaceId([2]));
     merkle_proof(&mut proof).siblings[0] = leaf(3);
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([2]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([2]))
+            .is_err()
+    );
 }
 
 // Decode-boundary adaptation of TestHashNode_ErrorsCheck ("len(left)<hasher.Size"):
@@ -484,21 +534,29 @@ fn custom_hasher_proofs_verify_with_hasher() {
     let root = tree.root();
 
     let (leaves, proof) = tree.get_namespace_with_proof(NamespaceId([2]));
-    assert!(proof
-        .verify_complete_namespace_with_hasher(&root, &leaves, NamespaceId([2]), hasher())
-        .is_ok());
-    assert!(proof
-        .verify_range_with_hasher(&root, &leaves, NamespaceId([2]), hasher())
-        .is_ok());
+    assert!(
+        proof
+            .verify_complete_namespace_with_hasher(&root, &leaves, NamespaceId([2]), hasher())
+            .is_ok()
+    );
+    assert!(
+        proof
+            .verify_range_with_hasher(&root, &leaves, NamespaceId([2]), hasher())
+            .is_ok()
+    );
     // The default hasher for the proof drops the salt, so it computes a different root
-    assert!(proof
-        .verify_complete_namespace(&root, &leaves, NamespaceId([2]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&root, &leaves, NamespaceId([2]))
+            .is_err()
+    );
 
     let proof = tree.get_namespace_proof(NamespaceId([3]));
-    assert!(proof
-        .verify_complete_namespace_with_hasher(&root, NO_LEAVES, NamespaceId([3]), hasher())
-        .is_ok());
+    assert!(
+        proof
+            .verify_complete_namespace_with_hasher(&root, NO_LEAVES, NamespaceId([3]), hasher())
+            .is_ok()
+    );
 }
 
 // Original Rust regression: the verifier's hasher must agree with the proof on ignoring the max namespace.
@@ -506,14 +564,16 @@ fn custom_hasher_proofs_verify_with_hasher() {
 fn verification_rejects_hasher_with_mismatched_ignore_max_ns() {
     let mut tree = tree::<1>(&[1, 2, 3, 4], true);
     let (leaves, proof) = tree.get_namespace_with_proof(NamespaceId([2]));
-    assert!(proof
-        .verify_complete_namespace_with_hasher(
-            &tree.root(),
-            &leaves,
-            NamespaceId([2]),
-            Hasher::with_ignore_max_ns(false),
-        )
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace_with_hasher(
+                &tree.root(),
+                &leaves,
+                NamespaceId([2]),
+                Hasher::with_ignore_max_ns(false),
+            )
+            .is_err()
+    );
 }
 
 fn absence_proof(
@@ -547,9 +607,11 @@ fn absence_accepts_short_proofs_with_inner_node_witness() {
         absence_proof(node4_8, vec![node0_4], 1),
     ];
     for proof in proofs {
-        assert!(proof
-            .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([5]))
-            .is_ok());
+        assert!(
+            proof
+                .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([5]))
+                .is_ok()
+        );
     }
 }
 
@@ -564,18 +626,21 @@ fn absence_rejects_short_proofs_whose_witness_covers_namespace() {
     let node6_8 = tree::<1>(&[8, 8], true).root();
 
     let full = absence_proof(leaf(8), vec![node0_4.clone(), leaf(6), node6_8.clone()], 5);
-    assert!(full
-        .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([7]))
-        .is_ok());
+    assert!(
+        full.verify_complete_namespace(&root, NO_LEAVES, NamespaceId([7]))
+            .is_ok()
+    );
 
     let proofs = [
         absence_proof(node4_6, vec![node0_4.clone(), node6_8], 2),
         absence_proof(node4_8, vec![node0_4], 1),
     ];
     for proof in proofs {
-        assert!(proof
-            .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([7]))
-            .is_err());
+        assert!(
+            proof
+                .verify_complete_namespace(&root, NO_LEAVES, NamespaceId([7]))
+                .is_err()
+        );
     }
 }
 
@@ -593,20 +658,26 @@ fn verification_rejects_proof_with_overflowing_range() {
             siblings: vec![left.clone(), right.clone()],
             range: start..start + 1,
         };
-        assert!(proof
-            .verify_range_with_hasher(&root, &[leaf(5)], Hasher::with_ignore_max_ns(true))
-            .is_err());
+        assert!(
+            proof
+                .verify_range_with_hasher(&root, &[leaf(5)], Hasher::with_ignore_max_ns(true))
+                .is_err()
+        );
 
         let proof = NamespaceProof::PresenceProof {
             proof,
             ignore_max_ns: true,
         };
-        assert!(proof
-            .verify_complete_namespace(&root, &[fabricated], NamespaceId([5]))
-            .is_err());
-        assert!(proof
-            .verify_range(&root, &[fabricated], NamespaceId([5]))
-            .is_err());
+        assert!(
+            proof
+                .verify_complete_namespace(&root, &[fabricated], NamespaceId([5]))
+                .is_err()
+        );
+        assert!(
+            proof
+                .verify_range(&root, &[fabricated], NamespaceId([5]))
+                .is_err()
+        );
     }
 }
 
@@ -656,9 +727,11 @@ fn root_max_namespace_ignores_max_namespace_only_when_configured() {
             } else {
                 leaves
             };
-            assert!(proof
-                .verify_complete_namespace(&root, &leaves, namespace)
-                .is_ok());
+            assert!(
+                proof
+                    .verify_complete_namespace(&root, &leaves, namespace)
+                    .is_ok()
+            );
 
             let (leaves, proof) = tree.get_range_with_proof(idx..idx + 1);
             assert_eq!(ignores_max_ns(&proof), ignore_max_ns);
@@ -674,9 +747,11 @@ fn completeness_rejects_proof_range_shrunk_to_fewer_leaves() {
     let mut tree = tree::<3>(&[0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8], true);
     let (leaves, mut proof) = tree.get_namespace_with_proof(NamespaceId([0; 3]));
     merkle_proof(&mut proof).range.end -= 1;
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves[..1], NamespaceId([0; 3]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves[..1], NamespaceId([0; 3]))
+            .is_err()
+    );
 }
 
 // Port of TestProof_VerifyNamespace_False ("incomplete namespace proof (left)"):
@@ -685,12 +760,16 @@ fn completeness_rejects_proof_range_shrunk_to_fewer_leaves() {
 fn completeness_rejects_omitted_leaf_of_same_namespace_on_left() {
     let mut tree = tree::<3>(&[0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8], true);
     let (leaves, proof) = tree.get_range_with_proof(10..11);
-    assert!(proof
-        .verify_range(&tree.root(), &leaves, NamespaceId([8; 3]))
-        .is_ok());
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([8; 3]))
-        .is_err());
+    assert!(
+        proof
+            .verify_range(&tree.root(), &leaves, NamespaceId([8; 3]))
+            .is_ok()
+    );
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), &leaves, NamespaceId([8; 3]))
+            .is_err()
+    );
 }
 
 // Port of TestProof_VerifyNamespace_False ("invalid absence proof of an existing nid"):
@@ -701,7 +780,9 @@ fn absence_rejects_present_namespace_with_its_own_leaf_as_witness() {
     let mut proof = tree.get_namespace_proof(NamespaceId([2; 3]));
     assert_eq!(proof.start_idx(), 3);
     proof.convert_to_absence_proof(tree.leaves()[3].hash().clone());
-    assert!(proof
-        .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([2; 3]))
-        .is_err());
+    assert!(
+        proof
+            .verify_complete_namespace(&tree.root(), NO_LEAVES, NamespaceId([2; 3]))
+            .is_err()
+    );
 }

@@ -1,12 +1,12 @@
 //! Known-answer tests against vectors produced by the Go reference implementation.
 //! See `tests/fixtures/go/README.md` for their provenance.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use nmt_rs::{
-    simple_merkle::{proof::Proof, tree::MerkleHash},
     CelestiaNmt, NamespaceId, NamespaceMerkleHasher, NamespaceMerkleTree, NamespaceProof,
     NamespacedHash, NamespacedSha2Hasher,
+    simple_merkle::{proof::Proof, tree::MerkleHash},
 };
 use serde_json::Value;
 
@@ -207,18 +207,22 @@ fn go_malformed() {
             }
             "unordered-siblings" => {
                 let hasher = Hasher::with_ignore_max_ns(true);
-                assert!(hasher
-                    .try_hash_nodes(&node(&case["left_hex"]), &node(&case["right_hex"]))
-                    .is_err());
+                assert!(
+                    hasher
+                        .try_hash_nodes(&node(&case["left_hex"]), &node(&case["right_hex"]))
+                        .is_err()
+                );
             }
             // Go refuses to build the proof; nmt-rs builds one which must not verify
             "invalid-range-empty" => {
                 let mut tree = tree(&case["leaves_hex"], true);
                 let root = tree.root();
                 let proof = tree.build_range_proof(0..0);
-                assert!(proof
-                    .verify_range_with_hasher(&root, &[], Hasher::with_ignore_max_ns(true))
-                    .is_err());
+                assert!(
+                    proof
+                        .verify_range_with_hasher(&root, &[], Hasher::with_ignore_max_ns(true))
+                        .is_err()
+                );
             }
             // Go returns an error; nmt-rs documents a panic
             "invalid-range-past-end" => {

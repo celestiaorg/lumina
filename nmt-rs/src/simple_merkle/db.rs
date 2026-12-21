@@ -1,4 +1,4 @@
-use crate::{maybestd::vec::Vec, NamespaceId, NamespaceMerkleHasher, NamespacedHash};
+use crate::{NamespaceId, NamespaceMerkleHasher, NamespacedHash, maybestd::vec::Vec};
 
 use super::tree::MerkleHash;
 
@@ -36,9 +36,9 @@ impl<H: MerkleHash> LeafWithHash<H> {
 }
 
 impl<
-        M: NamespaceMerkleHasher<NS_ID_SIZE, Output = NamespacedHash<NS_ID_SIZE>>,
-        const NS_ID_SIZE: usize,
-    > LeafWithHash<M>
+    M: NamespaceMerkleHasher<NS_ID_SIZE, Output = NamespacedHash<NS_ID_SIZE>>,
+    const NS_ID_SIZE: usize,
+> LeafWithHash<M>
 {
     /// Create a new leaf with the provided namespace. Only available if the hasher supports namespacing.
     pub fn new_with_namespace(

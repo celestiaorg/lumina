@@ -1,9 +1,9 @@
 use std::hint::black_box;
 
-use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use nmt_rs::{
-    simple_merkle::tree::MerkleTree, CelestiaNmt, NamespaceId, NamespaceMerkleHasher,
-    NamespacedSha2Hasher, TmSha2Hasher,
+    CelestiaNmt, NamespaceId, NamespaceMerkleHasher, NamespacedSha2Hasher, TmSha2Hasher,
+    simple_merkle::tree::MerkleTree,
 };
 
 /// Size of a Celestia share, used as the leaf size.
