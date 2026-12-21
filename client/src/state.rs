@@ -85,7 +85,6 @@ impl StateApi {
             };
 
             let head = inner.rpc.header_network_head().await?;
-            head.validate()?;
 
             Ok(grpc
                 .get_verified_balance(&address, &head)
