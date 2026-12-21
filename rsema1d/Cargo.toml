@@ -21,7 +21,7 @@ reed-solomon-simd = "3.1.0"
 bytes.workspace = true
 sha2 = { workspace = true, features = ["asm", "compress"] }
 thiserror.workspace = true
-rayon = "1.10"
+rayon.workspace = true
 hex.workspace = true
 num_cpus = "1.17"
 
