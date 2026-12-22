@@ -45,6 +45,9 @@ time.workspace = true
 uniffi = { workspace = true, optional = true }
 k256.workspace = true
 
+[target.'cfg(not(any(target_arch = "wasm32", target_arch = "riscv32")))'.dependencies]
+rayon.workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom_02.workspace = true
 lumina-utils = { workspace = true, features = ["make-object"] }
@@ -70,6 +73,10 @@ wasm-bindgen-test.workspace = true
 
 [[bench]]
 name = "blob"
+harness = false
+
+[[bench]]
+name = "extended_header"
 harness = false
 
 [features]

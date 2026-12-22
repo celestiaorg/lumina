@@ -968,6 +968,7 @@ dependencies = [
  "postcard",
  "prost 0.13.5",
  "rand 0.8.8",
+ "rayon",
  "rust_decimal",
  "serde",
  "serde-wasm-bindgen",

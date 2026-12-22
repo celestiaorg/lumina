@@ -67,30 +67,37 @@ impl ValidatorSetExt for Set {
         let voting_power_needed =
             TrustLevelRatio::new(2, 3).voting_power_needed(self.total_voting_power())?;
 
-        for (idx, (validator, commit_sig)) in self
-            .validators()
-            .iter()
-            .zip(commit.signatures.iter())
-            .enumerate()
-        {
-            let signature = match commit_sig {
-                CommitSig::BlockIdFlagCommit {
-                    signature: Some(sig),
-                    ..
-                } => sig,
-                CommitSig::BlockIdFlagCommit { .. } => {
-                    bail_verification!("No signature in CommitSig");
-                }
-                // not commiting for the block
-                _ => continue,
+        // Include a missing signature in the prefix so earlier invalid votes take precedence.
+        let mut prefix_len = 0;
+        for (idx, sig) in commit.signatures.iter().enumerate() {
+            let CommitSig::BlockIdFlagCommit { signature, .. } = sig else {
+                continue;
+            };
+            prefix_len = idx + 1;
+            if signature.is_none() {
+                break;
+            }
+
+            tallied_voting_power += self.validators()[idx].power();
+            if tallied_voting_power > voting_power_needed {
+                break;
+            }
+        }
+
+        verify_signatures(prefix_len, |idx| {
+            let CommitSig::BlockIdFlagCommit { signature, .. } = &commit.signatures[idx] else {
+                return Ok(());
+            };
+            let Some(signature) = signature else {
+                bail_verification!("No signature in CommitSig");
             };
             let vote_sign = commit.vote_sign_bytes(chain_id, idx)?;
-            validator.verify_signature::<Verifier>(&vote_sign, signature)?;
+            self.validators()[idx].verify_signature::<Verifier>(&vote_sign, signature)?;
+            Ok(())
+        })?;
 
-            tallied_voting_power += validator.power();
-            if tallied_voting_power > voting_power_needed {
-                return Ok(());
-            }
+        if tallied_voting_power > voting_power_needed {
+            return Ok(());
         }
 
         Err(VerificationError::NotEnoughVotingPower(
@@ -149,6 +156,31 @@ impl ValidatorSetExt for Set {
             voting_power_needed,
         ))?
     }
+}
+
+fn verify_signatures(end: usize, verify: impl Fn(usize) -> Result<()> + Sync) -> Result<()> {
+    #[cfg(not(any(target_arch = "wasm32", target_arch = "riscv32")))]
+    {
+        use rayon::prelude::*;
+
+        // The global pool panics if the OS refuses to create threads.
+        static POOL: std::sync::LazyLock<Option<rayon::ThreadPool>> =
+            std::sync::LazyLock::new(|| rayon::ThreadPoolBuilder::new().build().ok());
+
+        if end > 1
+            && let Some(pool) = &*POOL
+        {
+            return pool
+                .install(|| {
+                    (0..end)
+                        .into_par_iter()
+                        .find_map_first(|idx| verify(idx).err())
+                })
+                .map_or(Ok(()), Err);
+        }
+    }
+
+    (0..end).try_for_each(verify)
 }
 
 fn find_validator<'a>(vals: &'a Set, val_id: &account::Id) -> Option<(usize, &'a Info)> {
@@ -448,6 +480,46 @@ mod tests {
                 &commit,
             )
             .unwrap();
+    }
+
+    fn mocha_header() -> crate::ExtendedHeader {
+        serde_json::from_str(include_str!(
+            "../benches/extended_header/mocha4_9815642.json"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn verify_commit_light_stops_at_quorum() {
+        let mut header = mocha_header();
+
+        // Vote 17 reaches quorum. Vote 21 is the next commit after three absent votes.
+        header.commit.signatures[21] = header.commit.signatures[0].clone();
+        header.validate().unwrap();
+
+        header.commit.signatures[17] = header.commit.signatures[0].clone();
+        assert!(matches!(header.validate(), Err(Error::Tendermint(_))));
+    }
+
+    #[test]
+    fn verify_commit_light_reports_invalid_signature_before_missing_signature() {
+        let mut header = mocha_header();
+        let CommitSig::BlockIdFlagCommit { signature, .. } = &mut header.commit.signatures[1]
+        else {
+            unreachable!()
+        };
+        *signature = None;
+        header.commit.signatures.swap(0, 2);
+
+        let err = header
+            .validator_set
+            .verify_commit_light(
+                &header.header.chain_id,
+                &header.header.height,
+                &header.commit,
+            )
+            .unwrap_err();
+        assert!(matches!(err, Error::Tendermint(_)));
     }
 
     #[test]
