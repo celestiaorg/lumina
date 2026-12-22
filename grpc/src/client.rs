@@ -1084,6 +1084,8 @@ impl GrpcClient {
                     let height = tx_status.height.value();
 
                     // TxStatus reads the block store before the application commits the block.
+                    // TODO: remove this wait once https://github.com/celestiaorg/celestia-app/issues/9020 is
+                    // fixed, released and live. Tracked in https://github.com/celestiaorg/lumina/issues/1228
                     timeout(APP_COMMIT_TIMEOUT, async {
                         loop {
                             if self.get_app_height().context(context).await? >= height {
