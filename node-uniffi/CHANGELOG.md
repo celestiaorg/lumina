@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/lumina-node-uniffi-v1.3.0...lumina-node-uniffi-v1.5.0) - 2026-12-17
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- The Mocha network now is `mocha-5`, because `mocha-4` was shut down ([#1207](https://github.com/celestiaorg/lumina/pull/1207)). The store directory is named after the network id, so a Mocha node starts with an empty `store-mocha-5`. You can delete the old `store-mocha-4` directory.
+- `ErrorCode` has new variants, including `Internal` and `Unknown` ([#1147](https://github.com/celestiaorg/lumina/pull/1147), [#1156](https://github.com/celestiaorg/lumina/pull/1156)). Exhaustive `when` (Kotlin) and `switch` (Swift) on `ErrorCode` must handle them.
+
+## [1.3.0](https://github.com/celestiaorg/lumina/compare/lumina-node-uniffi-v1.2.0...lumina-node-uniffi-v1.3.0) - 2026-10-05
+
+### Fixed
+
+- *(node)* stop acting on bad encoding fraud proofs ([#1094](https://github.com/celestiaorg/lumina/pull/1094))
+
 ## [1.1.0-rc.1](https://github.com/celestiaorg/lumina/compare/lumina-node-uniffi-v1.0.0...lumina-node-uniffi-v1.1.0-rc.1) - 2026-06-24
 
 ### Added

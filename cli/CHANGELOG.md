@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/lumina-cli-v1.3.0...lumina-cli-v1.5.0) - 2026-12-17
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+- *(deps)* bump terser to 5.51.4 in cli/js lockfile ([#1197](https://github.com/celestiaorg/lumina/pull/1197))
+- *(deps)* bump minimatch and cross-spawn in JS tooling lockfiles ([#1189](https://github.com/celestiaorg/lumina/pull/1189))
+- *(deps)* resolve open security advisories ([#1172](https://github.com/celestiaorg/lumina/pull/1172))
+
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- The Mocha network now is `mocha-5`, because `mocha-4` was shut down ([#1207](https://github.com/celestiaorg/lumina/pull/1207)). `--network mocha-4` is not accepted anymore; use `mocha` or `mocha-5`. The node starts with an empty store for `mocha-5`.
+
+## [1.3.0](https://github.com/celestiaorg/lumina/compare/lumina-cli-v1.2.0...lumina-cli-v1.3.0) - 2026-10-05
+
+### Other
+
+- further reduce dependency duplicates ([#1113](https://github.com/celestiaorg/lumina/pull/1113))
+
 ## [1.0.0](https://github.com/celestiaorg/lumina/compare/lumina-cli-v1.0.0-rc.4...lumina-cli-v1.0.0) - 2026-04-03
 
 ### Other

@@ -10,6 +10,8 @@ use tokio::sync::oneshot;
 mod counter;
 #[cfg(target_arch = "wasm32")]
 mod dns;
+#[cfg(any(target_arch = "wasm32", test))]
+mod forge;
 mod fused_reusable_future;
 #[cfg(target_arch = "wasm32")]
 mod lock;
@@ -39,13 +41,6 @@ pub(crate) fn gossipsub_ident_topic(network: &str, topic: &str) -> IdentTopic {
     let network = network.trim_matches('/');
     let topic = topic.trim_matches('/');
     let s = format!("/{network}/{topic}");
-    IdentTopic::new(s)
-}
-
-pub(crate) fn fraudsub_ident_topic(proof_type: &str, network: &str) -> IdentTopic {
-    let proof_type = proof_type.trim_matches('/');
-    let network = network.trim_matches('/');
-    let s = format!("/{proof_type}/fraud-sub/{network}/v0.0.1");
     IdentTopic::new(s)
 }
 

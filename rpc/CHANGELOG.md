@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.3.0...celestia-rpc-v1.5.0) - 2026-12-17
+
+### Added
+
+- *(rpc,grpc)* send the crate version in the User-Agent ([#1220](https://github.com/celestiaorg/lumina/pull/1220))
+- *(rpc)* correlate HTTP timeouts with proxy logs by request ID ([#1214](https://github.com/celestiaorg/lumina/pull/1214))
+
+### Fixed
+
+- *(rpc)* open a new HTTP connection after a request timeout ([#1179](https://github.com/celestiaorg/lumina/pull/1179))
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+- [**breaking**] remove bad encoding fraud proof support ([#1154](https://github.com/celestiaorg/lumina/pull/1154))
+
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- Bad encoding fraud proof support is removed ([#1154](https://github.com/celestiaorg/lumina/pull/1154)). celestia-node does not use fraud proofs anymore. Removed: the `fraud` module and the `FraudClient`, `FraudServer`, `FraudRpcServer` and `FraudSubscriptionRpcServer` traits, also from the crate root and `prelude`.
+
+## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.2.0...celestia-rpc-v1.3.0) - 2026-10-05
+
+### Added
+
+- *(client)* Add connection timeout support for gRPC client ([#1116](https://github.com/celestiaorg/lumina/pull/1116))
+
+### Other
+
+- update libp2p ([#1091](https://github.com/celestiaorg/lumina/pull/1091))
+- more `workspace = true` to avoid accindetal duplicates ([#1109](https://github.com/celestiaorg/lumina/pull/1109))
+
+## [1.2.0](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.2.0-rc.1...celestia-rpc-v1.2.0) - 2026-09-28
+
+### Other
+
+- *(types,rpc)* more test cases for share v2 and fibre ([#1086](https://github.com/celestiaorg/lumina/pull/1086))
+
 ## [1.1.0-rc.1](https://github.com/celestiaorg/lumina/compare/celestia-rpc-v1.0.0...celestia-rpc-v1.1.0-rc.1) - 2026-06-24
 
 ### Added

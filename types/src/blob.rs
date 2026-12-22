@@ -309,6 +309,7 @@ impl Blob {
     /// This function will return an error if:
     /// - there is not enough shares to reconstruct the blob
     /// - blob doesn't start with the first share
+    /// - the first share is a padding share, i.e. the blob has no data
     /// - shares are from any reserved namespace
     /// - shares for the blob have different namespaces / share version
     ///
@@ -342,6 +343,10 @@ impl Blob {
         let share_version = first_share.info_byte().expect("non parity").version();
         let signer = first_share.signer();
         commitment::validate_blob(share_version, signer.is_some(), blob_len as usize)?;
+        // a sequence of zero length is a padding share, not a blob
+        if blob_len == 0 {
+            bail_validation!("blob has no data");
+        }
 
         let shares_needed = shares_needed_for_blob(blob_len as usize, signer.is_some());
         let mut data = Vec::new();
@@ -560,7 +565,23 @@ impl From<Blob> for RawBlob {
     }
 }
 
-fn shares_needed_for_blob(blob_len: usize, has_signer: bool) -> usize {
+/// Get the amount of shares that a blob of given length occupies in a square.
+///
+/// The first share of a blob with a signer, i.e. of share version 1 or 2, holds
+/// less data, as it also holds the signer.
+///
+/// # Example
+///
+/// ```
+/// use celestia_types::blob::{Blob, shares_needed_for_blob};
+/// # use celestia_types::nmt::Namespace;
+/// # let namespace = Namespace::new_v0(&[1, 2, 3, 4, 5]).expect("Invalid namespace");
+///
+/// let blob = Blob::new(namespace, vec![1; 1000], None).unwrap();
+///
+/// assert_eq!(shares_needed_for_blob(1000, false), blob.to_shares().unwrap().len());
+/// ```
+pub fn shares_needed_for_blob(blob_len: usize, has_signer: bool) -> usize {
     let mut first_share_content = appconsts::FIRST_SPARSE_SHARE_CONTENT_SIZE;
     if has_signer {
         first_share_content -= appconsts::SIGNER_SIZE;
@@ -705,6 +726,25 @@ mod tests {
         for size in [1, 458, 459, 478, 479, 940, 941, 960, 961] {
             let blob = Blob::new(ns, vec![7; size], Some(signer)).unwrap();
             assert_eq!(blob.shares_len(), blob.to_shares().unwrap().len(), "{size}");
+        }
+    }
+
+    #[test]
+    fn shares_needed_for_blob_matches_encoding() {
+        let ns = Namespace::new_v0(&[1, 2, 3]).unwrap();
+        let signer = AccAddress::from([1; 20]);
+        for size in [1, 458, 459, 478, 479, 940, 941, 960, 961] {
+            for signer in [None, Some(signer)] {
+                let shares = Blob::new(ns, vec![7; size], signer)
+                    .unwrap()
+                    .to_shares()
+                    .unwrap();
+                assert_eq!(
+                    shares_needed_for_blob(size, signer.is_some()),
+                    shares.len(),
+                    "{size} {signer:?}"
+                );
+            }
         }
     }
 
@@ -872,24 +912,33 @@ mod tests {
     #[test]
     fn reconstruct_mixed_blobs_from_eds() {
         let (fibre, _) = fibre_fixture();
+        let mut other_fibre = RawBlob::from(fibre.clone());
+        other_fibre.data[4] ^= 1;
         let blobs = vec![
             Blob::new(fibre.namespace, vec![1; 1024], None).unwrap(),
             fibre.clone(),
+            Blob::from_raw(other_fibre).unwrap(),
             Blob::new(fibre.namespace, vec![2; 1024], fibre.signer).unwrap(),
-            fibre,
         ];
         let mut shares = Vec::new();
-        for namespace in [Namespace::PAY_FOR_BLOB, Namespace::PRIMARY_RESERVED_PADDING] {
+        for namespace in [
+            Namespace::PAY_FOR_BLOB,
+            Namespace::PAY_FOR_FIBRE,
+            Namespace::PRIMARY_RESERVED_PADDING,
+        ] {
             let mut reserved = [0; appconsts::SHARE_SIZE];
             reserved[..NS_SIZE].copy_from_slice(namespace.as_bytes());
-            if namespace == Namespace::PAY_FOR_BLOB {
+            if namespace != Namespace::PRIMARY_RESERVED_PADDING {
                 reserved[NS_SIZE] = 1;
                 reserved[NS_SIZE + 1..NS_SIZE + 5].copy_from_slice(&1u32.to_be_bytes());
             }
             shares.push(Share::from_raw(&reserved).unwrap());
         }
-        for blob in &blobs {
+        for (index, blob) in blobs.iter().enumerate() {
             shares.extend(blob.to_shares().unwrap());
+            if index == 1 {
+                continue;
+            }
             let mut padding = [0; appconsts::SHARE_SIZE];
             padding[..NS_SIZE].copy_from_slice(blob.namespace.as_bytes());
             padding[NS_SIZE] = (blob.share_version << 1) | 1;
@@ -1085,6 +1134,23 @@ mod tests {
             Blob::reconstruct(&Vec::<Share>::new()),
             Err(Error::MissingShares)
         ));
+    }
+
+    #[test]
+    fn reconstruct_padding() {
+        let ns = Namespace::new_v0(&[1, 2, 3]).unwrap();
+        // namespace padding has the share version of the blob preceding it
+        for version in [appconsts::SHARE_VERSION_ZERO, appconsts::SHARE_VERSION_ONE] {
+            let mut padding = [0; appconsts::SHARE_SIZE];
+            padding[..NS_SIZE].copy_from_slice(ns.as_bytes());
+            padding[NS_SIZE] = (version << 1) | 1;
+            let padding = Share::from_raw(&padding).unwrap();
+
+            assert!(matches!(
+                Blob::reconstruct([&padding]),
+                Err(Error::Validation(_))
+            ));
+        }
     }
 
     #[test]

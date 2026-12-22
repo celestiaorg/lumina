@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(all(feature = "wasm-bindgen", target_arch = "wasm32"))]
 use wasm_bindgen::prelude::*;
 
+use crate::blob::shares_needed_for_blob;
 use crate::consts::appconsts;
 #[cfg(feature = "uniffi")]
 use crate::error::UniffiResult;
@@ -21,10 +22,12 @@ use crate::{Error, Result};
 
 mod info_byte;
 mod proof;
+mod sequence;
 
 pub use celestia_proto::shwap::Share as RawShare;
 pub use info_byte::InfoByte;
 pub use proof::ShareProof;
+pub use sequence::{ShareSequence, ShareSequences};
 
 const SHARE_SEQUENCE_LENGTH_OFFSET: usize = NS_SIZE + appconsts::SHARE_INFO_BYTES;
 const SHARE_SIGNER_OFFSET: usize = SHARE_SEQUENCE_LENGTH_OFFSET + appconsts::SEQUENCE_LEN_BYTES;
@@ -55,6 +58,19 @@ pub struct Share {
     /// A raw data of the share.
     data: [u8; appconsts::SHARE_SIZE],
     is_parity: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SequenceMetadata {
+    pub(crate) version: u8,
+    pub(crate) length: u32,
+    pub(crate) signer: Option<AccAddress>,
+}
+
+impl SequenceMetadata {
+    pub(crate) fn shares_needed(&self) -> usize {
+        shares_needed_for_blob(self.length as usize, self.signer.is_some())
+    }
 }
 
 /// A list of shares that were published at particular height.
@@ -157,6 +173,37 @@ impl Share {
         } else {
             None
         }
+    }
+
+    pub(crate) fn sequence_metadata(&self) -> Result<SequenceMetadata> {
+        let length = self
+            .sequence_length()
+            .ok_or(Error::ExpectedShareWithSequenceStart)?;
+        let version = self
+            .info_byte()
+            .expect("sequence start has an info byte")
+            .version();
+        if !matches!(
+            version,
+            appconsts::SHARE_VERSION_ZERO
+                | appconsts::SHARE_VERSION_ONE
+                | appconsts::SHARE_VERSION_TWO
+        ) {
+            return Err(Error::UnsupportedShareVersion(version));
+        }
+        Ok(SequenceMetadata {
+            version,
+            length,
+            signer: self.signer(),
+        })
+    }
+
+    /// Returns true if the share is a padding share, i.e. it starts a sequence of zero length.
+    ///
+    /// Namespace padding, primary reserved padding and tail padding shares all look
+    /// like that, they differ only in the [`Namespace`] they are in.
+    pub fn is_padding(&self) -> bool {
+        self.sequence_length() == Some(0)
     }
 
     /// Get the `signer` part of share if it's first in the sequence of sparse shares and `share_version` supprots
@@ -384,6 +431,27 @@ mod tests {
             ]
             .concat()
         );
+    }
+
+    #[test]
+    fn is_padding() {
+        let ns = Namespace::new_v0(b"foo").unwrap();
+        // namespace, info byte of a sequence start and zero sequence length
+        let padding = [
+            ns.as_bytes(),
+            &[1],
+            &[0; appconsts::SHARE_SIZE - NS_SIZE - 1],
+        ]
+        .concat();
+        let blob_shares = Blob::new(ns, vec![7; 512], None)
+            .unwrap()
+            .to_shares()
+            .unwrap();
+
+        assert!(Share::from_raw(&padding).unwrap().is_padding());
+        assert!(!blob_shares[0].is_padding());
+        assert!(!blob_shares[1].is_padding());
+        assert!(!Share::parity(&padding).unwrap().is_padding());
     }
 
     #[test]

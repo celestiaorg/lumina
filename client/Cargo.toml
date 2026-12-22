@@ -42,6 +42,7 @@ tendermint.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dhat = { version = "0.3.3", optional = true }
 tonic = { workspace = true, features = ["transport"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -52,20 +53,32 @@ getrandom_02.workspace = true
 tonic-web-wasm-client.workspace = true
 
 [dev-dependencies]
-jsonrpsee.workspace = true
 lumina-utils = { workspace = true, features = ["test-utils"] }
 rand.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+criterion.workspace = true
+jsonrpsee = { workspace = true, features = ["server"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 wasm-bindgen-test.workspace = true
 
+[[bench]]
+name = "submit_blob_allocations"
+harness = false
+required-features = ["allocation-profiling"]
+
+[[bench]]
+name = "submit_blob_latency"
+harness = false
+
 [features]
 default = ['tls-native-roots']
+# Enable the native DHAT blob-submission allocation benchmark.
+allocation-profiling = ["dep:dhat"]
 # Add system trust roots to `rustls` in `tonic`.
 #
 # Selecting this feature enables TLS support in grpc client.
@@ -79,11 +92,12 @@ tls-webpki-roots = ["celestia-grpc/tls-webpki-roots"]
 # Selecting this feature doesn't enable tls support in the client, it only guides
 # `tonic` which provider to use if tls is enabled.
 tls-ring = ["celestia-grpc/tls-ring"]
-# Select the `aws-lc` crypto provider for `rustls` in `tonic`
+# Select the `aws-lc` crypto provider for `rustls` in `tonic` and `celestia-fibre`
 #
 # Selecting this feature doesn't enable tls support in the client, it only guides
 # `tonic` which provider to use if tls is enabled.
-tls-aws-lc = ["celestia-grpc/tls-aws-lc"]
+# shortcut: `ring` stays linked (fibre's default, and jsonrpsee hard-codes it); disable fibre's default features once jsonrpsee lets us pick a provider.
+tls-aws-lc = ["celestia-grpc/tls-aws-lc", "celestia-fibre/tls-aws-lc"]
 
 [package.metadata.docs.rs]
 rustdoc-args = ["--cfg", "docsrs"]

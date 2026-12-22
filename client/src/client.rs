@@ -14,7 +14,6 @@ use tonic::codegen::{Bytes, Service};
 
 use crate::blob::BlobApi;
 use crate::blobstream::BlobstreamApi;
-use crate::fraud::FraudApi;
 use crate::header::HeaderApi;
 use crate::share::ShareApi;
 use crate::state::StateApi;
@@ -78,7 +77,6 @@ pub struct Client {
     blob: BlobApi,
     header: HeaderApi,
     share: ShareApi,
-    fraud: FraudApi,
     blobstream: BlobstreamApi,
     fibre: Option<crate::fibre::FibreApi>,
 }
@@ -148,9 +146,7 @@ impl ClientInner {
     }
 
     pub(crate) async fn get_header_validated(&self, height: u64) -> Result<ExtendedHeader> {
-        let header = self.rpc.header_get_by_height(height).await?;
-        header.validate()?;
-        Ok(header)
+        Ok(self.rpc.header_get_by_height(height).await?)
     }
 }
 
@@ -198,11 +194,6 @@ impl Client {
     /// Returns share API accessor.
     pub fn share(&self) -> &ShareApi {
         &self.share
-    }
-
-    /// Returns fraud API accessor.
-    pub fn fraud(&self) -> &FraudApi {
-        &self.fraud
     }
 
     /// Returns fibre API accessor.
@@ -333,7 +324,7 @@ impl ClientBuilder {
         self
     }
 
-    /// Set the connection establishment timeout for RPC (WebSocket) and gRPC endpoints.
+    /// Set the connection establishment timeout for RPC and gRPC endpoints.
     ///
     /// This is independent of [`ClientBuilder::timeout`] (the request timeout): a low
     /// connect timeout lets a down/unreachable host be detected faster than a merely
@@ -341,8 +332,11 @@ impl ClientBuilder {
     ///
     /// # Note
     ///
-    /// Not supported for HTTP(S) RPC, WASM RPC, or WASM (gRPC-Web) gRPC transports,
-    /// where it is ignored.
+    /// For HTTP(S) RPC this bounds only the TCP connection establishment, not DNS
+    /// resolution or the TLS handshake.
+    ///
+    /// Not supported for WASM RPC or WASM (gRPC-Web) gRPC transports, where it is
+    /// ignored.
     pub fn connect_timeout(mut self, connect_timeout: Duration) -> ClientBuilder {
         self.connect_timeout = Some(connect_timeout);
         self
@@ -481,7 +475,6 @@ impl ClientBuilder {
         )?;
 
         let head = rpc.header_network_head().await?;
-        head.validate()?;
 
         if let Some(grpc) = &grpc
             && &grpc.chain_id().await? != head.chain_id()
@@ -505,7 +498,6 @@ impl ClientBuilder {
             blob: BlobApi::new(inner.clone()),
             header: HeaderApi::new(inner.clone()),
             share: ShareApi::new(inner.clone()),
-            fraud: FraudApi::new(inner.clone()),
             blobstream: BlobstreamApi::new(inner.clone()),
             state: StateApi::new(inner.clone()),
             fibre,

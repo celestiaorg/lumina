@@ -27,6 +27,7 @@
 //!
 //! This lets both the JSON-RPC and the gRPC clients share one implementation.
 
+use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
@@ -35,6 +36,18 @@ use tracing::{debug, warn};
 
 use crate::executor::spawn;
 use crate::time::{Interval, timeout};
+
+tokio::task_local! {
+    static FAILED_REQUEST: Cell<Option<(String, u64)>>;
+}
+
+/// Attach request details to the failover warning. Recovery probes discard
+/// these details. Returns false when the caller must log its own error.
+pub fn record_failed_request(method: &str, client_request_id: u64) -> bool {
+    FAILED_REQUEST
+        .try_with(|slot| slot.set(Some((method.to_owned(), client_request_id))))
+        .is_ok()
+}
 
 /// A future that builds a client for a single endpoint.
 ///
@@ -303,7 +316,9 @@ impl<C, E> Failover<C, E> {
                 }
             };
 
-            match call(client).await {
+            // Each attempt owns its context, even when calls overlap on the same client.
+            let mut attempt = std::pin::pin!(FAILED_REQUEST.scope(Cell::new(None), call(client)));
+            match attempt.as_mut().await {
                 Ok(value) => {
                     // Marking only this endpoint healthy is enough; routing is
                     // derived from the flags, so a fallback success cannot demote
@@ -312,7 +327,13 @@ impl<C, E> Failover<C, E> {
                     return Ok(value);
                 }
                 Err(err) if (self.is_network_error)(&err) => {
-                    warn!("failover: endpoint {} network error: {err}", slot.label);
+                    let (method, id) = attempt.take_value().and_then(Cell::into_inner).unzip();
+                    warn!(
+                        method,
+                        client_request_id = id.map(tracing::field::display),
+                        error = %err,
+                        "failover: endpoint {} network error", slot.label
+                    );
                     slot.set_healthy(false);
                     last_err = Some(err);
                     continue;
@@ -385,7 +406,8 @@ impl<C, E> Failover<C, E> {
         F: Fn(Arc<C>) -> Fut,
         Fut: std::future::Future<Output = Option<i64>>,
     {
-        (timeout(self.probe_timeout, probe(client)).await).unwrap_or(None)
+        let probe = FAILED_REQUEST.scope(Cell::new(None), probe(client));
+        timeout(self.probe_timeout, probe).await.unwrap_or(None)
     }
 }
 

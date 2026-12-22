@@ -591,6 +591,7 @@ impl TryFrom<RawExtendedHeader> for ExtendedHeader {
             dah,
         };
 
+        // `celestia-rpc` and `celestia-client` rely on this and do not validate again.
         eh.validate()?;
 
         Ok(eh)
@@ -755,7 +756,7 @@ impl<'de> Deserialize<'de> for ExtendedHeader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::{invalidate, unverify};
+    use crate::test_utils::{generate_dummy_eds, invalidate, unverify};
 
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -793,6 +794,43 @@ mod tests {
     fn sample_eh_chain_3_block_1_to_256() -> Vec<ExtendedHeader> {
         let s = include_str!("../test_data/chain3/extended_header_block_1_to_256.json");
         serde_json::from_str(s).unwrap()
+    }
+
+    fn assert_decode_rejected(eh: ExtendedHeader) {
+        let expected = eh.validate().unwrap_err().to_string();
+
+        let json = serde_json::to_string(&eh).unwrap();
+        let err = serde_json::from_str::<ExtendedHeader>(&json).unwrap_err();
+        assert!(err.to_string().contains(&expected), "JSON: {err}");
+
+        let bytes = eh.encode_vec();
+        let err = ExtendedHeader::decode(bytes.as_slice()).unwrap_err();
+        assert!(err.to_string().contains(&expected), "protobuf: {err}");
+    }
+
+    #[test]
+    fn decode_rejects_bad_signature() {
+        let mut eh = sample_eh_chain_1_block_27();
+        let tendermint::block::CommitSig::BlockIdFlagCommit { timestamp, .. } =
+            &mut eh.commit.signatures[0]
+        else {
+            unreachable!()
+        };
+        // The vote was signed over a different timestamp.
+        *timestamp = timestamp
+            .checked_add(std::time::Duration::from_secs(1))
+            .unwrap();
+
+        assert_decode_rejected(eh);
+    }
+
+    #[test]
+    fn decode_rejects_dah_mismatch() {
+        let mut eh = sample_eh_chain_1_block_27();
+        eh.dah = DataAvailabilityHeader::from_eds(&generate_dummy_eds(4));
+        eh.dah.validate_basic().unwrap();
+
+        assert_decode_rejected(eh);
     }
 
     #[test]
@@ -839,6 +877,21 @@ mod tests {
     }
 
     #[test]
+    fn validate_commit_not_enough_voting_power() {
+        let mut eh = sample_eh_chain_1_block_27();
+        eh.commit
+            .signatures
+            .fill(tendermint::block::CommitSig::BlockIdFlagAbsent);
+
+        assert!(matches!(
+            eh.validate(),
+            Err(Error::Verification(
+                crate::VerificationError::NotEnoughVotingPower(0, _)
+            ))
+        ));
+    }
+
+    #[test]
     fn verify() {
         let eh_block_1 = sample_eh_chain_1_block_1();
         let eh_block_27 = sample_eh_chain_1_block_27();
@@ -857,6 +910,16 @@ mod tests {
         let eh_block_28 = sample_eh_chain_2_block_28();
 
         eh_block_27.verify(&eh_block_28).unwrap();
+        eh_block_27.verify_adjacent(&eh_block_28).unwrap();
+    }
+
+    #[test]
+    fn verify_adjacent_not_adjacent() {
+        let eh_block_1 = sample_eh_chain_2_block_1();
+        let eh_block_27 = sample_eh_chain_2_block_27();
+
+        eh_block_1.verify(&eh_block_27).unwrap();
+        eh_block_1.verify_adjacent(&eh_block_27).unwrap_err();
     }
 
     #[test]

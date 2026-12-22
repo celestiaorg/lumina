@@ -38,16 +38,19 @@ serde_repr.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 libp2p-identity = { workspace = true, optional = true }
-multiaddr = { version = "0.18.1", optional = true }
+multiaddr = { version = "0.19", optional = true }
 tendermint-proto.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 http.workspace = true
 jsonrpsee = { workspace = true, features = ["http-client", "ws-client"] }
-tokio = { workspace = true, features = ["sync"] }
+rand.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tower.workspace = true
+tower-http = { workspace = true, features = ["decompression-gzip"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-gloo-net = { version = "0.6", default-features = false, features = [
+gloo-net = { workspace = true, features = [
   "http",
   "json",
 ] }
@@ -70,7 +73,16 @@ tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+bytes.workspace = true
+flate2.workspace = true
 dotenvy.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["server", "http2"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+rcgen = "0.13"
+rustls = { workspace = true, features = ["ring", "std", "tls12"] }
+tokio-rustls = { workspace = true, features = ["ring"] }
+tracing-subscriber.workspace = true
 libp2p = { workspace = true, features = [
   "tokio",
   "macros",

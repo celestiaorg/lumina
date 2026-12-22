@@ -42,6 +42,7 @@ impl GrpcMethod {
         });
 
         let signature = self.signature.clone();
+        let method_name = self.signature.ident.to_string();
         let params: Vec<_> = self
             .signature
             .inputs
@@ -91,19 +92,34 @@ impl GrpcMethod {
                                 param,
                             );
                             request.set_timeout(request_timeout);
+                            let client_request_id =
+                                crate::grpc::set_client_request_id(#method_name, &mut request);
 
+                            // Taken before waiting for readiness, which the
+                            // timeout below also covers.
+                            let reconnect_token = transport.metadata.reconnect_token();
                             let fut = client.#grpc_method_name(request);
 
                             #[cfg(target_arch = "wasm32")]
                             let fut = ::send_wrapper::SendWrapper::new(fut);
 
-                            match ::lumina_utils::time::timeout(request_timeout, fut).await {
+                            let result = match ::lumina_utils::time::timeout(request_timeout, fut).await {
                                 Ok(Ok(resp)) => crate::grpc::FromGrpcResponse::try_from_response(resp.into_inner()),
                                 Ok(Err(e)) => Err(crate::Error::from(e)),
-                                Err(_) => Err(crate::Error::from(::tonic::Status::deadline_exceeded(
-                                    "request timed out",
-                                ))),
+                                Err(_) => {
+                                    // The connection may be stalled: open a new one.
+                                    if let Some(token) = reconnect_token {
+                                        token.reconnect();
+                                    }
+                                    Err(crate::Error::from(::tonic::Status::deadline_exceeded(
+                                        "request timed out",
+                                    )))
+                                }
+                            };
+                            if let Err(error) = &result {
+                                crate::grpc::log_failed_request(#method_name, client_request_id, error);
                             }
+                            result
                         }
                     })
                     .await

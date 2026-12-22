@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/celestia-client-v1.3.0...celestia-client-v1.5.0) - 2026-12-17
+
+### Added
+
+- *(fibre)* [**breaking**] make rustls crypto provider selectable on native ([#1155](https://github.com/celestiaorg/lumina/pull/1155))
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+- *(client)* fix delegation and devnet port flakes ([#1211](https://github.com/celestiaorg/lumina/pull/1211))
+- [**breaking**] remove bad encoding fraud proof support ([#1154](https://github.com/celestiaorg/lumina/pull/1154))
+- *(client)* profile blob submission allocations ([#990](https://github.com/celestiaorg/lumina/pull/990))
+
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- Bad encoding fraud proof support is removed ([#1154](https://github.com/celestiaorg/lumina/pull/1154)). celestia-node does not use fraud proofs anymore. Removed: `Client::fraud()`, `api::FraudApi` and the `api::fraud` module.
+- `ErrorCode` from `celestia-types` has new variants, and `TryFrom<u32>` is replaced by `ErrorCode::from_abci` ([#1147](https://github.com/celestiaorg/lumina/pull/1147), [#1156](https://github.com/celestiaorg/lumina/pull/1156)). Code that matches on `TxResponse::code` without a wildcard arm must add one. See the `celestia-types` changelog.
+
+## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-client-v1.2.0...celestia-client-v1.3.0) - 2026-10-05
+
+### Added
+
+- *(client)* Add connection timeout support for gRPC client ([#1116](https://github.com/celestiaorg/lumina/pull/1116))
+
+### Other
+
+- *(client)* unflaky rpc-timeout test ([#1104](https://github.com/celestiaorg/lumina/pull/1104))
+
+## [1.2.0](https://github.com/celestiaorg/lumina/compare/celestia-client-v1.2.0-rc.1...celestia-client-v1.2.0) - 2026-09-28
+
+### Other
+
+- *(types,rpc)* more test cases for share v2 and fibre ([#1086](https://github.com/celestiaorg/lumina/pull/1086))
+
 ## [1.2.0-rc.1](https://github.com/celestiaorg/lumina/compare/celestia-client-v1.1.0-rc.1...celestia-client-v1.2.0-rc.1) - 2026-09-24
 
 ### Added

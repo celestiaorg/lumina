@@ -21,6 +21,9 @@ pub(crate) struct TransportMetadata {
     pub url: Option<String>,
     /// Context (metadata, timeout) specific to this endpoint
     pub context: GrpcContext,
+    /// Opens a new connection after a request times out. Set for transports
+    /// built from a URL on native targets.
+    pub reconnect: Option<ReconnectHook>,
 }
 
 impl TransportMetadata {
@@ -28,7 +31,56 @@ impl TransportMetadata {
         Self {
             url: Some(url.into()),
             context,
+            reconnect: None,
         }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub fn with_reconnect(mut self, reconnect: ReconnectHook) -> Self {
+        self.reconnect = Some(reconnect);
+        self
+    }
+
+    /// Take a [`ReconnectToken`] for the connection that the next request
+    /// will use. Take it before waiting for the transport to be ready.
+    pub fn reconnect_token(&self) -> Option<ReconnectToken> {
+        self.reconnect.as_ref().map(ReconnectHook::token)
+    }
+}
+
+/// Creates [`ReconnectToken`]s for a transport.
+#[derive(Clone)]
+pub(crate) struct ReconnectHook(Arc<dyn Fn() -> ReconnectToken + Send + Sync>);
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+impl ReconnectHook {
+    pub fn new(f: impl Fn() -> ReconnectToken + Send + Sync + 'static) -> Self {
+        Self(Arc::new(f))
+    }
+
+    pub fn token(&self) -> ReconnectToken {
+        (self.0)()
+    }
+}
+
+impl std::fmt::Debug for ReconnectHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ReconnectHook")
+    }
+}
+
+/// Opens a new connection after a request timed out, unless the connection
+/// that was current when the token was taken was already replaced.
+pub(crate) struct ReconnectToken(Box<dyn FnOnce() + Send + Sync>);
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+impl ReconnectToken {
+    pub fn new(f: impl FnOnce() + Send + Sync + 'static) -> Self {
+        Self(Box::new(f))
+    }
+
+    pub fn reconnect(self) {
+        (self.0)()
     }
 }
 

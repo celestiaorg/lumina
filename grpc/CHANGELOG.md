@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/celestia-grpc-v1.3.0...celestia-grpc-v1.5.0) - 2026-12-17
+
+### Added
+
+- *(rpc,grpc)* send the crate version in the User-Agent ([#1220](https://github.com/celestiaorg/lumina/pull/1220))
+- *(fibre)* [**breaking**] make rustls crypto provider selectable on native ([#1155](https://github.com/celestiaorg/lumina/pull/1155))
+
+### Fixed
+
+- *(grpc)* open a new HTTP/2 connection after a request timeout ([#1180](https://github.com/celestiaorg/lumina/pull/1180))
+- *(types)* [**breaking**] decode tx error codes by codespace ([#1156](https://github.com/celestiaorg/lumina/pull/1156))
+
+### Other
+
+- *(deps)* resolve open security advisories ([#1172](https://github.com/celestiaorg/lumina/pull/1172))
+- *(grpc)* right-size broadcast encoding buffers ([#983](https://github.com/celestiaorg/lumina/pull/983))
+
+## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-grpc-v1.2.0...celestia-grpc-v1.3.0) - 2026-10-05
+
+### Other
+
+- further reduce dependency duplicates ([#1113](https://github.com/celestiaorg/lumina/pull/1113))
+- update libp2p ([#1091](https://github.com/celestiaorg/lumina/pull/1091))
+- more `workspace = true` to avoid accindetal duplicates ([#1109](https://github.com/celestiaorg/lumina/pull/1109))
+
+## [1.2.0](https://github.com/celestiaorg/lumina/compare/celestia-grpc-v1.2.0-rc.1...celestia-grpc-v1.2.0) - 2026-09-28
+
+### Other
+
+- *(types,rpc)* more test cases for share v2 and fibre ([#1086](https://github.com/celestiaorg/lumina/pull/1086))
+- *(proto)* update protobuf definitions ([#1085](https://github.com/celestiaorg/lumina/pull/1085))
+
 ## [1.2.0-rc.1](https://github.com/celestiaorg/lumina/compare/celestia-grpc-v1.1.0-rc.1...celestia-grpc-v1.2.0-rc.1) - 2026-09-24
 
 ### Added

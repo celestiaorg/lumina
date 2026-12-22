@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/lumina-node-v1.3.0...lumina-node-v1.5.0) - 2026-12-17
+
+### Added
+
+- *(node)* dial AutoTLS Secure WebSocket addresses of bootnodes ([#1210](https://github.com/celestiaorg/lumina/pull/1210))
+
+### Fixed
+
+- *(node)* [**breaking**] point Mocha at mocha-5 and its bootstrappers ([#1207](https://github.com/celestiaorg/lumina/pull/1207))
+- *(node)* bound shrex responses by the DAH before decoding ([#1182](https://github.com/celestiaorg/lumina/pull/1182))
+- *(types,node)* tighten sample/EDS bounds checks and sync anchoring ([#1165](https://github.com/celestiaorg/lumina/pull/1165))
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+- *(node)* anchor prune_two_equal_batches timing to Pruner start ([#1133](https://github.com/celestiaorg/lumina/pull/1133))
+
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- `Network::Mocha` now targets the `mocha-5` network, because `mocha-4` was shut down ([#1207](https://github.com/celestiaorg/lumina/pull/1207)). `Network::Mocha.id()` returns `"mocha-5"`, the bootnodes changed, and `"mocha-4"` does not parse as a `Network` anymore. Stores named after the network id start empty.
+
+## [1.3.0](https://github.com/celestiaorg/lumina/compare/lumina-node-v1.2.0...lumina-node-v1.3.0) - 2026-10-05
+
+### Fixed
+
+- *(node)* stop acting on bad encoding fraud proofs ([#1094](https://github.com/celestiaorg/lumina/pull/1094))
+
+### Other
+
+- update libp2p ([#1091](https://github.com/celestiaorg/lumina/pull/1091))
+
 ## [1.2.0-rc.1](https://github.com/celestiaorg/lumina/compare/lumina-node-v1.1.0-rc.1...lumina-node-v1.2.0-rc.1) - 2026-09-24
 
 ### Added

@@ -5,7 +5,7 @@
         "Celestia <contact@celestia.org>"
     ],
     "description": "Lumina node for Celestia, running in browser",
-    "version": "1.2.0-rc.1",
+    "version": "1.5.0",
     "license": "Apache-2.0",
     "repository": {
         "type": "git",
@@ -37,5 +37,8 @@
     "scripts": {
         "tsc": "tsc",
         "update-readme": "typedoc --plugin typedoc-plugin-markdown --out ./docs --readme ../README.md ../pkg/lumina_node_wasm.d.ts && concat-md  --decrease-title-levels --dir-name-as-title docs > README.md"
+    },
+    "overrides": {
+        "minimatch": "^11.0.10"
     }
 }

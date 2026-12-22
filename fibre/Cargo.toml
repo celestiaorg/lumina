@@ -17,8 +17,8 @@ rsema1d.workspace = true
 
 # Crypto
 k256 = { workspace = true, features = ["ecdsa"] }
-ed25519-dalek = { version = "2.1", features = ["digest"] }
-sha2 = "0.10.8"
+ed25519-dalek = { version = "3", features = ["digest"] }
+sha2.workspace = true
 rand.workspace = true
 chacha8rand = "0.1.2"
 
@@ -30,13 +30,13 @@ lumina-utils = { workspace = true, features = ["executor"] }
 
 # gRPC
 der = { version = "0.7.2", features = ["derive"] }
-hyper = { version = "1.8", features = ["client", "http2"] }
+hyper = { workspace = true, features = ["client", "http2"] }
 hyper-util = { workspace = true, features = ["tokio"] }
 http.workspace = true
-tokio-rustls = { version = "0.26.1", default-features = false, features = ["logging", "ring"] }
+tokio-rustls = { workspace = true, features = ["logging"] }
 tonic = { workspace = true, features = ["codegen"] }
-tower = { version = "0.5.2", features = ["util"] }
-x509-parser = "0.17"
+tower.workspace = true
+x509-parser = "0.18"
 prost.workspace = true
 tendermint-proto.workspace = true
 
@@ -49,10 +49,13 @@ bytes.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, features = ["net", "rt"] }
+# Native-only so `tls-*` features never reach wasm32, where only `ring` builds.
+rustls = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-gloo-net = { version = "0.6", default-features = false, features = ["websocket"] }
+gloo-net = { workspace = true, features = ["websocket"] }
 ring = { version = "0.17.14", features = ["wasm32_unknown_unknown_js"] }
+tokio-rustls = { workspace = true, features = ["ring"] }
 rustls-pki-types = { workspace = true, features = ["web"] }
 send_wrapper.workspace = true
 
@@ -63,11 +66,18 @@ serde_json.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 celestia-proto = { workspace = true, features = ["tonic-server"] }
 http-body-util.workspace = true
-hyper = { version = "1.8", features = ["server"] }
+hyper = { workspace = true, features = ["server"] }
 hyper-util = { workspace = true, features = ["service"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
-criterion = { version = "0.5", features = ["html_reports"] }
+criterion.workspace = true
 
 [[bench]]
 name = "fibre_bench"
 harness = false
+
+[features]
+default = ["tls-ring"]
+# Use `ring` as the `rustls` crypto provider on native targets. wasm32 always uses `ring`.
+tls-ring = ["rustls/ring"]
+# Use `aws-lc-rs` as the `rustls` crypto provider on native targets. Wins over `tls-ring` if both are enabled.
+tls-aws-lc = ["rustls/aws_lc_rs"]

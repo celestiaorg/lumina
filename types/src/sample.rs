@@ -127,6 +127,19 @@ impl Sample {
     /// Verify the sample against the root of its row or column from the [`DataAvailabilityHeader`],
     /// checking that the proof is for the share at the sampled coordinates.
     pub fn verify(&self, id: SampleId, dah: &DataAvailabilityHeader) -> Result<()> {
+        let square_width = dah.square_width();
+        if id.row_index() >= square_width || id.column_index() >= square_width {
+            return Err(Error::EdsIndexOutOfRange(id.row_index(), id.column_index()));
+        }
+
+        if self.proof.total_leaves() != Some(usize::from(square_width)) {
+            bail_verification!(
+                "proof tree size ({:?}) doesn't match square width ({})",
+                self.proof.total_leaves(),
+                square_width
+            );
+        }
+
         let (root, index) = match self.proof_type {
             AxisType::Row => (
                 dah.row_root(id.row_index())
@@ -492,6 +505,90 @@ mod tests {
         let id = SampleId::new(2, 1, 1).unwrap();
 
         sample.verify(id, &dah).unwrap_err();
+    }
+
+    #[test]
+    fn verify_rejects_column_outside_of_square() {
+        let eds = generate_dummy_eds(8);
+        let dah = DataAvailabilityHeader::from_eds(&eds);
+
+        // genuine share and row proof of (1, 4), with the proof moved to column 8
+        let mut raw = RawSample::from(Sample::new(1, 4, AxisType::Row, &eds).unwrap());
+        let proof = raw.proof.as_mut().unwrap();
+        proof.start = 8;
+        proof.end = 9;
+        let id = SampleId::new(1, 8, 1).unwrap();
+
+        let sample = Sample::from_raw(id, raw).unwrap();
+        sample.verify(id, &dah).unwrap_err();
+    }
+
+    #[test]
+    fn verify_rejects_row_outside_of_square() {
+        let eds = generate_dummy_eds(8);
+        let dah = DataAvailabilityHeader::from_eds(&eds);
+
+        // genuine share and column proof of (4, 1), with the proof moved to row 8
+        let mut raw = RawSample::from(Sample::new(4, 1, AxisType::Col, &eds).unwrap());
+        let proof = raw.proof.as_mut().unwrap();
+        proof.start = 8;
+        proof.end = 9;
+        let id = SampleId::new(8, 1, 1).unwrap();
+
+        let sample = Sample::from_raw(id, raw).unwrap();
+        sample.verify(id, &dah).unwrap_err();
+    }
+
+    #[test]
+    fn verify_rejects_last_leaf_proof_moved_outside_of_square() {
+        let eds = generate_dummy_eds(8);
+        let dah = DataAvailabilityHeader::from_eds(&eds);
+
+        for proof_type in [AxisType::Row, AxisType::Col] {
+            // genuine share and proof of the last leaf of the axis, moved to index 14
+            let (row, col) = match proof_type {
+                AxisType::Row => (0, 7),
+                AxisType::Col => (7, 0),
+            };
+            let mut raw = RawSample::from(Sample::new(row, col, proof_type, &eds).unwrap());
+            let proof = raw.proof.as_mut().unwrap();
+            proof.start = 14;
+            proof.end = 15;
+            let id = match proof_type {
+                AxisType::Row => SampleId::new(0, 14, 1).unwrap(),
+                AxisType::Col => SampleId::new(14, 0, 1).unwrap(),
+            };
+
+            let sample = Sample::from_raw(id, raw).unwrap();
+            sample.verify(id, &dah).unwrap_err();
+        }
+    }
+
+    #[test]
+    fn verify_rejects_proof_for_different_tree_size() {
+        let eds = generate_dummy_eds(8);
+        let dah = DataAvailabilityHeader::from_eds(&eds);
+        let id = SampleId::new(1, 3, 1).unwrap();
+
+        let mut raw = RawSample::from(Sample::new(1, 3, AxisType::Row, &eds).unwrap());
+        // drop the topmost sibling, so the proof describes a tree of 4 leaves
+        // instead of the 8 leaves of the row
+        raw.proof.as_mut().unwrap().nodes.pop();
+
+        let sample = Sample::from_raw(id, raw).unwrap();
+        sample.verify(id, &dah).unwrap_err();
+    }
+
+    #[test]
+    fn new_rejects_coordinates_outside_of_square() {
+        let eds = generate_dummy_eds(8);
+
+        for (row, col) in [(0, 8), (1, 8), (7, 8), (8, 0), (8, 1)] {
+            for proof_type in [AxisType::Row, AxisType::Col] {
+                let err = Sample::new(row, col, proof_type, &eds).unwrap_err();
+                assert!(matches!(err, Error::EdsIndexOutOfRange(r, c) if r == row && c == col));
+            }
+        }
     }
 
     #[test]

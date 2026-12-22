@@ -7,10 +7,38 @@ use std::{any, fmt};
 #[cfg(feature = "uniffi")]
 use celestia_types::Hash;
 use futures::future::{BoxFuture, FutureExt};
+use lumina_utils::failover::record_failed_request;
 use tonic::metadata::{Ascii, Binary, KeyAndValueRef, MetadataKey, MetadataMap, MetadataValue};
+use tracing::{debug, warn};
 
-use crate::Result;
 use crate::error::MetadataError;
+use crate::{Error, Result};
+
+/// Header that carries each attempt's ID, the same one `celestia-rpc` sends.
+const CLIENT_REQUEST_ID_HEADER: &str = "x-client-request-id";
+
+/// Tag one attempt with a new random ID and return it.
+///
+/// Servers can log the header, so a client failure can be matched to its
+/// server-side request.
+pub(crate) fn set_client_request_id<T>(method: &str, request: &mut tonic::Request<T>) -> u64 {
+    let client_request_id = rand::random::<u64>();
+    request
+        .metadata_mut()
+        .insert(CLIENT_REQUEST_ID_HEADER, client_request_id.into());
+    debug!(method, %client_request_id, "sending gRPC request");
+    client_request_id
+}
+
+/// Log a failed network attempt with its ID.
+///
+/// Inside failover, the ID is added to the failover warning instead, so each
+/// attempt logs one warning.
+pub(crate) fn log_failed_request(method: &str, client_request_id: u64, error: &Error) {
+    if error.is_network_error() && !record_failed_request(method, client_request_id) {
+        warn!(method, %client_request_id, %error, "gRPC request failed");
+    }
+}
 
 // cosmos.auth
 mod auth;
@@ -226,6 +254,11 @@ impl<Response, Error> AsyncGrpcCall<Response, Error> {
     }
 
     /// Sets the request timeout.
+    ///
+    /// When a request times out, the client opens a new connection to the
+    /// endpoint, in case the old one is stalled. A timeout that the caller
+    /// applies itself (for example `tokio::time::timeout` or `select!` around
+    /// the call) does not do this, so prefer this setting.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.context.timeout = Some(timeout);
         self

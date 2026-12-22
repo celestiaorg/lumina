@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0](https://github.com/celestiaorg/lumina/compare/celestia-fibre-v1.3.0...celestia-fibre-v1.5.0) - 2026-12-17
+
+### Added
+
+- *(rpc)* correlate HTTP timeouts with proxy logs by request ID ([#1214](https://github.com/celestiaorg/lumina/pull/1214))
+- *(fibre)* [**breaking**] make rustls crypto provider selectable on native ([#1155](https://github.com/celestiaorg/lumina/pull/1155))
+
+### Fixed
+
+- *(rpc)* open a new HTTP connection after a request timeout ([#1179](https://github.com/celestiaorg/lumina/pull/1179))
+
+### Other
+
+- *(release)* allow releasing main as v1.5.0 ([#1217](https://github.com/celestiaorg/lumina/pull/1217))
+
+### ⚠️ Breaking changes
+
+This is a minor release, but it has these breaking changes. Check them before you upgrade.
+
+- On native targets, `celestia-fibre` now needs a rustls crypto provider feature ([#1155](https://github.com/celestiaorg/lumina/pull/1155)). The default `tls-ring` feature keeps the old behaviour. If you use `default-features = false`, also enable `tls-ring` or `tls-aws-lc`. Otherwise the build fails.
+
+## [1.3.0](https://github.com/celestiaorg/lumina/compare/celestia-fibre-v1.2.0...celestia-fibre-v1.3.0) - 2026-10-05
+
+### Other
+
+- *(rsema1d)* stop doing unnecessary RLC extending ([#1117](https://github.com/celestiaorg/lumina/pull/1117))
+- *(fibre)* test: reconstruct downloaded blobs from parity rows ([#1064](https://github.com/celestiaorg/lumina/pull/1064))
+- reducing ed25519-dalek and x509 parser duplicate version ([#1110](https://github.com/celestiaorg/lumina/pull/1110))
+- more `workspace = true` to avoid accindetal duplicates ([#1109](https://github.com/celestiaorg/lumina/pull/1109))
+
+## [1.2.0](https://github.com/celestiaorg/lumina/compare/celestia-fibre-v1.2.0-rc.1...celestia-fibre-v1.2.0) - 2026-09-28
+
+### Other
+
+- *(proto)* update protobuf definitions ([#1085](https://github.com/celestiaorg/lumina/pull/1085))
+
 ## [1.2.0-rc.1](https://github.com/celestiaorg/lumina/compare/celestia-fibre-v1.1.0-rc.1...celestia-fibre-v1.2.0-rc.1) - 2026-09-24
 
 ### Added

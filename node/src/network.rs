@@ -91,7 +91,7 @@ impl Network {
         match self {
             Network::Mainnet => "celestia",
             Network::Arabica => "arabica-11",
-            Network::Mocha => "mocha-4",
+            Network::Mocha => "mocha-5",
             Network::Custom(s) => &s.id,
         }
     }
@@ -113,13 +113,11 @@ impl Network {
                 "/dnsaddr/da-full-1.celestia-arabica-11.com/p2p/12D3KooWCMGM5eZWVfCN9ZLAViGfLUWAfXP5pCm78NFKb9jpBtua",
             ],
             Network::Mocha => &[
-                "/dnsaddr/da-bootstrapper-1-mocha-4.celestia-mocha.com/p2p/12D3KooWCBAbQbJSpCpCGKzqz3rAN4ixYbc63K68zJg9aisuAajg",
-                "/dnsaddr/da-bootstrapper-2-mocha-4.celestia-mocha.com/p2p/12D3KooWCUHPLqQXZzpTx1x3TAsdn3vYmTNDhzg66yG8hqoxGGN8",
-                "/dnsaddr/mocha-boot.pops.one/p2p/12D3KooWDzNyDSvTBdKQAmnsUdAyQCQWwM3ReXTmPaaf6LzfNwRs",
+                "/dnsaddr/da-bootstrapper-1.celestia-mocha.com/p2p/12D3KooWPHgLgPTtPjuKtZjXbZRiUSVMvFpqek8T1we93auG3uoK",
+                "/dnsaddr/da-bootstrapper-2.celestia-mocha.com/p2p/12D3KooWRmUch5JsfLgkDrhEGu8rSCeTP2nJvGPygkqRUWfqiAJ4",
+                "/dnsaddr/mocha-boot.pops.one/p2p/12D3KooWAj2P9akCYyzKUwmicvi1g6jxVE9Ld3tdmLqTque5NuZP",
                 "/dnsaddr/celestia-mocha.qubelabs.io/p2p/12D3KooWQVmHy7JpfxpKZfLjvn12GjvMgKrWdsHkFbV2kKqQFBCG",
-                "/dnsaddr/celestia-mocha4-bootstrapper.binary.builders/p2p/12D3KooWK6AYaPSe2EP99NP5G2DKwWLfMi6zHMYdD65KRJwdJSVU",
-                "/dnsaddr/celestia-testnet-boot.01node.com/p2p/12D3KooWR923Tc8SCzweyaGZ5VU2ahyS9VWrQ8mDz56RbHjHFdzW",
-                "/dnsaddr/celestia-mocha-boot.zkv.xyz/p2p/12D3KooWFdkhm7Ac6nqNkdNiW2g16KmLyyQrqXMQeijdkwrHqQ9J",
+                "/dnsaddr/celestia-mocha-boot.01node.com/p2p/12D3KooWMCHtyp3Ld7tGJQavrbwmzbbevBxNqLxY28dYjHAwiwGV",
             ],
             Network::Custom(_) => &[],
         };
@@ -136,7 +134,7 @@ impl FromStr for Network {
         match value {
             "Mainnet" | "MainNet" | "mainnet" | "celestia" => Ok(Network::Mainnet),
             "Arabica" | "arabica" | "arabica-11" => Ok(Network::Arabica),
-            "Mocha" | "mocha" | "mocha-4" => Ok(Network::Mocha),
+            "Mocha" | "mocha" | "mocha-5" => Ok(Network::Mocha),
             custom_id => Network::custom(custom_id),
         }
     }
@@ -217,6 +215,32 @@ mod tests {
         let id = NetworkId::new("private").unwrap();
         let private = Network::Custom(id).canonical_bootnodes();
         assert_eq!(private.count(), 0);
+    }
+
+    #[test]
+    fn mocha_targets_mocha_5() {
+        // mocha-4 was shut down in 2026-09; its bootstrappers no longer resolve.
+        assert_eq!(Network::Mocha.id(), "mocha-5");
+        assert_eq!("mocha-5".parse::<Network>().unwrap(), Network::Mocha);
+
+        // Same peers as celestia-node's nodebuilder/p2p/bootstrap.go for mocha-5.
+        let peers: Vec<String> = Network::Mocha
+            .canonical_bootnodes()
+            .map(|addr| addr.to_string())
+            .collect();
+        for peer in [
+            "12D3KooWPHgLgPTtPjuKtZjXbZRiUSVMvFpqek8T1we93auG3uoK",
+            "12D3KooWRmUch5JsfLgkDrhEGu8rSCeTP2nJvGPygkqRUWfqiAJ4",
+            "12D3KooWAj2P9akCYyzKUwmicvi1g6jxVE9Ld3tdmLqTque5NuZP",
+            "12D3KooWQVmHy7JpfxpKZfLjvn12GjvMgKrWdsHkFbV2kKqQFBCG",
+            "12D3KooWMCHtyp3Ld7tGJQavrbwmzbbevBxNqLxY28dYjHAwiwGV",
+        ] {
+            assert!(
+                peers.iter().any(|p| p.ends_with(peer)),
+                "missing mocha-5 bootnode {peer}"
+            );
+        }
+        assert!(peers.iter().all(|p| !p.contains("mocha-4")));
     }
 
     #[test]
