@@ -17,7 +17,7 @@ path = "src/lib.rs"
 bench-internals = []
 
 [dependencies]
-reed-solomon-simd = "3.1.0"
+reed-solomon-simd = { workspace = true, features = ["std"] }
 bytes.workspace = true
 sha2 = { workspace = true, features = ["asm", "compress"] }
 thiserror.workspace = true

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Raised the minimum supported Rust version to 1.89 for leopard-codec 0.4.1.
+
 ## [1.5.0](https://github.com/celestiaorg/lumina/compare/lumina-node-wasm-v1.3.0...lumina-node-wasm-v1.5.0) - 2026-12-17
 
 ### Other
