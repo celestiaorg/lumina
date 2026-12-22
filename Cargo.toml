@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+  "blockstore",
   "cli",
   "client",
   "fibre",
@@ -21,7 +22,7 @@ version = "1.5.0"
 edition = "2024"
 
 [workspace.dependencies]
-blockstore = "0.8"
+blockstore = { version = "=1.5.0", path = "blockstore" }
 leopard-codec = "0.3"
 lumina-node = { version = "=1.5.0", path = "node" }
 lumina-node-wasm = { version = "=1.5.0", path = "node-wasm" }
@@ -42,6 +43,7 @@ base64 = "0.22.1"
 bytes = { version = "1.12.0", default-features = false }
 cid = { version = "0.11.2", default-features = false }
 criterion = { version = "0.5", features = ["html_reports"] }
+dashmap = "6"
 dotenvy = "0.15"
 flate2 = "1"
 futures = "0.3.30"
@@ -71,6 +73,7 @@ k256 = "0.13"
 libp2p = "0.57"
 libp2p-identity = "0.3.0"
 libp2p-websocket-websys = "0.6.0"
+multihash = "0.19.5"
 nmt-rs = "0.2.7"
 pin-project = "1.1.5"
 prost = "0.13.3"
@@ -80,6 +83,7 @@ protox = "0.8"
 rand = "0.8.5"
 redb = "2.6"
 rexie = "0.6"
+rstest = "0.26"
 rust-embed = "8"
 rustls = { version = "0.23.27", default-features = false }
 rustls-pki-types = "1.12.0"
@@ -89,6 +93,7 @@ serde_json = "1.0.142"
 serde_repr = "0.1.17"
 serde-wasm-bindgen = "0.6"
 sha2 = "0.10.8"
+tempfile = "3"
 tendermint = { version = "0.40.3", default-features = false }
 tendermint-proto = "0.40.3"
 time = { version = "0.3.35", default-features = false }
@@ -112,7 +117,6 @@ web-sys = "0.3.85"
 
 
 # Uncomment to apply local changes
-# blockstore = { path = "../blockstore" }
 # nmt-rs = { path = "../nmt-rs" }
 # libp2p = { path = "../../rust-libp2p/libp2p" }
 # libp2p-core = { path = "../../rust-libp2p/core" }
