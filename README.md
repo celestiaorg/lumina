@@ -184,10 +184,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). PR titles must follow [Conventional Comm
 and start the subject with a review level tag (`[high]`, `[medium]`, or `[low]`), e.g. `fix(node): [high] reject invalid headers`.
 See [Pull Request Titles](CONTRIBUTING.md#pull-request-titles) for what each level means.
 
-## Frontend
-
-Check out the frontend at [celestiaorg/lumina-front](https://github.com/celestiaorg/lumina-front)
-
 ## Contact
 
 Contact us at security@celestia.org

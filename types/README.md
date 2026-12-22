@@ -2,8 +2,8 @@
 
 Core types, traits and constants you may encounter when working with the Celestia ecosystem.
 
-Most of the types are built on top of the [`celestia-tendermint-rs`](https://github.com/eigerco/celestia-tendermint-rs)
-and [`celestia-proto`](https://github.com/eigerco/lumina/proto) and support the serialization and deserialization using
+Most of the types are built on top of [`tendermint-rs`](https://github.com/informalsystems/tendermint-rs)
+and [`celestia-proto`](https://github.com/celestiaorg/lumina/tree/main/proto) and support the serialization and deserialization using
 protobuf and serde to the format understood by nodes in celestia network.
 
 ```rust
