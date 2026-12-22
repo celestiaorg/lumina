@@ -164,6 +164,10 @@ Generate authentication tokens
 ./tools/gen_auth_tokens.sh
 ```
 
+Install [Go](https://go.dev/doc/install) 1.24 or newer and libclang. A native `cargo build` or `cargo test` from the repository root
+builds `go-leopard`, the test-only wrapper around the Go Reed-Solomon implementation that `leopard-codec` is compared against,
+and it needs Go to compile the library and libclang for `bindgen`.
+
 Run tests
 ```bash
 cargo test

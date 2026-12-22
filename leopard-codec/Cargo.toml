@@ -15,7 +15,7 @@ keywords = ["reed-solomon", "erasure", "leopard"]
 categories = ["encoding"]
 
 [dependencies]
-reed-solomon-simd = { version = "3.1", default-features = false }
+reed-solomon-simd = { workspace = true }
 thiserror.workspace = true
 
 [dev-dependencies]
