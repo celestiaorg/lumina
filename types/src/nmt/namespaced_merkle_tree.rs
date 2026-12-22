@@ -14,6 +14,8 @@ pub type NamespacedSha2Hasher = nmt_rs::NamespacedSha2Hasher<NS_SIZE>;
 pub type Nmt = nmt_rs::CelestiaNmt;
 
 /// An extention trait for the [`NamespacedHash`] to perform additional actions.
+///
+/// [`NamespacedHash`]: crate::nmt::NamespacedHash
 pub trait NmtExt {
     /// Create a new [`Nmt`] with default hasher used in Celestia.
     fn default() -> Nmt;

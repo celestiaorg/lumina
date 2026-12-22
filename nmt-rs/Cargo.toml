@@ -21,8 +21,8 @@ borsh = { version = "1", default-features = false, features = ["derive"], option
 borsh = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 postcard = { version = "1.0.4", features = ["use-std"] }
-tendermint = { version = "0.41.0" }
-criterion = "0.8"
+tendermint.workspace = true
+criterion.workspace = true
 
 [[bench]]
 name = "nmt"

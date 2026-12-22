@@ -177,11 +177,13 @@ jobs:
         restore-keys: nmt-rs-fuzz-corpus-
 
     # Runs every target `cargo fuzz list` reports, so new targets are fuzzed without editing CI.
+    # The list is assigned first, so the job fails if listing the targets fails.
     # See the rsema1d job's Fuzz step for the --target argument.
     - name: Fuzz all targets
       run: |
         host="$(rustc -vV | sed -n 's/^host: //p')"
-        for target in $(cargo fuzz list --fuzz-dir nmt-rs/fuzz); do
+        targets="$(cargo fuzz list --fuzz-dir nmt-rs/fuzz)"
+        for target in $targets; do
           echo "::group::$target"
           cargo fuzz run --fuzz-dir nmt-rs/fuzz -O --target "$host" -s address "$target" -- -max_total_time=${{ inputs.max_total_time || 300 }}
           echo "::endgroup::"
