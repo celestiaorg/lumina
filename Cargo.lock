@@ -4324,14 +4324,16 @@ dependencies = [
 
 [[package]]
 name = "nmt-rs"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cfe424ea741567896c4d195572ba8550f4ab9e82785690279f2ca1e58835ba42"
+version = "1.5.0"
 dependencies = [
  "borsh",
  "bytes",
+ "criterion",
+ "postcard",
  "serde",
+ "serde_json",
  "sha2 0.10.9",
+ "tendermint",
 ]
 
 [[package]]

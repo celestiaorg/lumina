@@ -149,3 +149,56 @@ jobs:
       with:
         name: types-fuzz-${{ matrix.target }}-artifacts
         path: types/fuzz/artifacts/${{ matrix.target }}
+
+  nmt-rs:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+    - name: Setup toolchain
+      uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+      with:
+        toolchain: nightly
+        cache-key: fuzz-nmt-rs
+        cache-workspaces: nmt-rs/fuzz
+        rustflags: ""
+
+    - name: Install cargo-fuzz
+      uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+      with:
+        tool: cargo-fuzz
+
+    - name: Restore corpus
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: nmt-rs/fuzz/corpus
+        key: nmt-rs-fuzz-corpus-${{ github.run_id }}
+        restore-keys: nmt-rs-fuzz-corpus-
+
+    # Runs every target `cargo fuzz list` reports, so new targets are fuzzed without editing CI.
+    # The list is assigned first, so the job fails if listing the targets fails.
+    # See the rsema1d job's Fuzz step for the --target argument.
+    - name: Fuzz all targets
+      run: |
+        host="$(rustc -vV | sed -n 's/^host: //p')"
+        targets="$(cargo fuzz list --fuzz-dir nmt-rs/fuzz)"
+        for target in $targets; do
+          echo "::group::$target"
+          cargo fuzz run --fuzz-dir nmt-rs/fuzz -O --target "$host" -s address "$target" -- -max_total_time=${{ inputs.max_total_time || 300 }}
+          echo "::endgroup::"
+        done
+
+    - name: Save corpus
+      if: always()
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: nmt-rs/fuzz/corpus
+        key: nmt-rs-fuzz-corpus-${{ github.run_id }}
+
+    - name: Upload crashes
+      if: failure()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: nmt-rs-fuzz-artifacts
+        path: nmt-rs/fuzz/artifacts
