@@ -248,12 +248,15 @@ static DEFAULT_VOTE: Vote = Vote {
 };
 
 /// Voting power of the validators of a header that signed it, matching votes by index.
+/// A vote counts only if it also claims the address of the validator at its index.
 pub fn own_power(validator_set: &ValidatorSet, signed: &[Signed]) -> u128 {
     validator_set
         .validators()
         .iter()
         .zip(signed)
-        .filter(|(v, signed)| signed.is_some_and(|(key, _)| ADDRESSES[key] == v.address))
+        .filter(|(v, signed)| {
+            signed.is_some_and(|(key, address)| ADDRESSES[key] == v.address && address == v.address)
+        })
         .map(|(v, _)| u128::from(v.power.value()))
         .sum()
 }
