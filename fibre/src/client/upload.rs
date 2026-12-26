@@ -463,7 +463,7 @@ mod tests {
 
     #[tokio::test]
     async fn upload_preserves_signature_positions_and_reports_completion() {
-        let (validators, val_set) = validator_set(&[100, 100, 100], 1);
+        let (validators, val_set) = validator_set(&[101, 100, 100], 1);
         let failing_connector = FailingConnector {
             inner: make_connector(&[validators[0].clone(), validators[2].clone()]),
             fail_addresses: vec![validators[1].1.address],
@@ -505,7 +505,7 @@ mod tests {
             result,
             Err(FibreError::NotEnoughSignatures {
                 collected: 0,
-                required: 66
+                required: 67
             })
         ));
         assert_eq!(connection.uploaded().len(), 1);
@@ -513,7 +513,7 @@ mod tests {
 
     #[tokio::test]
     async fn upload_and_prepare_preserves_signature_positions() {
-        let (validators, val_set) = validator_set(&[100, 100, 100], 1);
+        let (validators, val_set) = validator_set(&[101, 100, 100], 1);
         let connector = FailingConnector {
             inner: make_connector(&[validators[0].clone(), validators[2].clone()]),
             fail_addresses: vec![validators[1].1.address],
