@@ -169,8 +169,19 @@ where
                     EdsNotification::deserialize_and_validate(data.as_ref())
                     && let Some(peer_id) = source
                 {
-                    self.pool_tracker
-                        .add_peer_for_hash(peer_id, data_hash, height);
+                    let is_source_connected = self
+                        .inner
+                        .shrex_sub
+                        .peer_protocol()
+                        .any(|(connected_peer, _)| *connected_peer == peer_id);
+
+                    self.pool_tracker.on_notification(
+                        propagation_source,
+                        peer_id,
+                        is_source_connected,
+                        data_hash,
+                        height,
+                    );
                     // return `ignore` for all valid messages, so we do not rebroadcast them
                     gossipsub::MessageAcceptance::Ignore
                 } else {
