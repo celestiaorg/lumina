@@ -27,12 +27,26 @@ const ROOT_HASH_WINDOW: u64 = 10;
 // https://github.com/celestiaorg/celestia-node/blob/da3b0d37488305051b6c8d2144a2caadfeadcc7d/share/shwap/p2p/shrex/peers/options.go#L54
 const POOL_VALIDATION_TIMEOUT: Duration = Duration::from_secs(120);
 
+/// Maximum number of heights for which notifications of one [`Origin`] are tracked.
+///
+/// Peers announce every height once. Heights are tracked while they are within
+/// `ROOT_HASH_WINDOW`, or while they wait for a header for `POOL_VALIDATION_TIMEOUT`.
+/// This is enough for block times down to 0.5 seconds.
+const MAX_HEIGHTS_PER_ORIGIN: usize =
+    2 * POOL_VALIDATION_TIMEOUT.as_secs() as usize + ROOT_HASH_WINDOW as usize;
+/// Maximum number of notifications of one [`Origin`] that are tracked for a height.
+///
+/// There is no limit for all origins together, it grows with the number of connected peers.
+const MAX_NOTIFICATIONS_PER_HEIGHT: usize = 64;
+
 /// Pool tracker for managing hash-specific and discovered peer pools
 pub struct PoolTracker<S> {
     /// Height-specific pools: height -> peer pool
     hash_pools: HashMap<u64, PeerPool>,
     /// Pools that were successfully validated
     validated_pools: HashMap<Hash, Vec<PeerId>>,
+    /// Number of notifications per tracked height, for each origin
+    notifications: HashMap<Origin, HashMap<u64, usize>>,
     /// Highest known validated store height
     subjective_head: Option<u64>,
     /// Header store
@@ -41,6 +55,19 @@ pub struct PoolTracker<S> {
     new_headers_tasks:
         FuturesUnordered<BoxFuture<'static, Result<ExtendedHeader, HeaderTaskError>>>,
     pending_events: VecDeque<Event>,
+}
+
+/// Origin of ShrEx/Sub notifications, each one has its own limits.
+///
+/// Notifications are signed by their source and are delivered only once, by the first peer
+/// that sends them. Notifications of connected peers are therefore counted for the source,
+/// so that they are not affected by the limits of the peer that delivered them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Origin {
+    /// Notifications made by this connected peer
+    Source(PeerId),
+    /// Notifications made by peers that aren't connected to us, delivered by this peer
+    Relay(PeerId),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -153,6 +180,7 @@ where
         Self {
             hash_pools: HashMap::new(),
             validated_pools: HashMap::new(),
+            notifications: HashMap::new(),
             subjective_head: None,
             store,
             new_headers_tasks: FuturesUnordered::from_iter([get_subjective_head]),
@@ -160,16 +188,77 @@ where
         }
     }
 
+    /// Handle a ShrEx/Sub notification of `source` that was delivered by `propagation_source`.
+    ///
+    /// Notifications above the limits of their origin are ignored.
+    pub fn on_notification(
+        &mut self,
+        propagation_source: PeerId,
+        source: PeerId,
+        is_source_connected: bool,
+        data_hash: Hash,
+        height: u64,
+    ) {
+        if self.is_stale(height) {
+            return;
+        }
+
+        let origin = if is_source_connected {
+            Origin::Source(source)
+        } else {
+            Origin::Relay(propagation_source)
+        };
+
+        if !self.count_notification(origin, height) {
+            debug!("Ignoring notification for height {height}, limit reached for {origin:?}");
+            return;
+        }
+
+        self.add_peer_for_hash(source, data_hash, height);
+    }
+
+    /// Counts the notification, unless `origin` reached one of its limits.
+    fn count_notification(&mut self, origin: Origin, height: u64) -> bool {
+        let heights = self.notifications.entry(origin).or_default();
+
+        if heights.len() >= MAX_HEIGHTS_PER_ORIGIN && !heights.contains_key(&height) {
+            return false;
+        }
+
+        let count = heights.entry(height).or_default();
+        if *count >= MAX_NOTIFICATIONS_PER_HEIGHT {
+            return false;
+        }
+
+        *count += 1;
+        true
+    }
+
+    fn is_stale(&self, height: u64) -> bool {
+        self.subjective_head
+            .map(stale_height_threshold)
+            .is_none_or(|stale_height| height <= stale_height)
+    }
+
+    /// Stop tracking the height
+    fn remove_height(&mut self, height: u64) -> Option<PeerPool> {
+        self.retain_notifications(|h| h != height);
+        self.hash_pools.remove(&height)
+    }
+
+    fn retain_notifications(&mut self, keep_height: impl Fn(u64) -> bool) {
+        self.notifications.retain(|_, heights| {
+            heights.retain(|height, _| keep_height(*height));
+            !heights.is_empty()
+        });
+    }
+
     /// Add peer from ShrEx/Sub notification
     ///
     /// Called when receiving a ShrEx/Sub notification. The peer is added to the hash-specific pool.
     /// If the pool is already validated, the peer is immediately promoted to discovered peers.
     pub fn add_peer_for_hash(&mut self, peer_id: PeerId, data_hash: Hash, height: u64) {
-        if self
-            .subjective_head
-            .map(stale_height_threshold)
-            .is_none_or(|stale_height| height <= stale_height)
-        {
+        if self.is_stale(height) {
             return;
         }
 
@@ -207,10 +296,12 @@ where
             }
             PeerPool::Validated(validated_hash) => {
                 if *validated_hash == data_hash {
-                    self.validated_pools
-                        .entry(data_hash)
-                        .or_default()
-                        .push(peer_id);
+                    let peers = self.validated_pools.entry(data_hash).or_default();
+                    if peers.contains(&peer_id) {
+                        trace!("Ignoring duplicate notification from {peer_id} at height {height}");
+                        return;
+                    }
+                    peers.push(peer_id);
                     self.pending_events
                         .push_back(Event::AddPeers(vec![peer_id]));
                 } else {
@@ -314,8 +405,7 @@ where
                     // the behaviour of the go shrex peer manager. Also we should likely
                     // receive notifications and headers around the same time, so the race
                     // should be tiny
-                    if let Some(PeerPool::Candidates((peers, _))) = self.hash_pools.remove(&height)
-                    {
+                    if let Some(PeerPool::Candidates((peers, _))) = self.remove_height(height) {
                         let bad_peers = peers.into_keys().collect();
                         self.pending_events.push_back(Event::BlockPeers(bad_peers));
                     }
@@ -323,7 +413,7 @@ where
                 }
                 Err(HeaderTaskError::StoreError { height, source }) => {
                     debug!("Store error waiting for header at {height}: {source}");
-                    self.hash_pools.remove(&height);
+                    self.remove_height(height);
                     continue;
                 }
             };
@@ -403,6 +493,7 @@ where
                 Some(PeerPool::Candidates(..)) | None => (),
             }
         }
+        self.retain_notifications(|h| h > to_evict_end);
     }
 }
 
@@ -702,6 +793,126 @@ mod tests {
 
         let height_peers: Vec<_> = tracker.get_pool(height1).unwrap().collect();
         assert_eq!(height_peers, vec![&peer1]);
+    }
+
+    #[async_test]
+    async fn notifications_per_height_are_limited() {
+        let (mut tracker, _store, mut g) = setup_tracker(10).await;
+        let header = g.next();
+        let height = header.height();
+        let hash = header.header.data_hash.unwrap();
+        let relay = PeerId::random();
+
+        for _ in 0..MAX_NOTIFICATIONS_PER_HEIGHT + 10 {
+            tracker.on_notification(relay, PeerId::random(), false, hash, height);
+        }
+        assert_eq!(candidates(&tracker, height), MAX_NOTIFICATIONS_PER_HEIGHT);
+
+        // Own notifications of the relay, and the ones from other peers, have separate limits
+        tracker.on_notification(relay, relay, true, hash, height);
+        tracker.on_notification(PeerId::random(), PeerId::random(), false, hash, height);
+        assert_eq!(
+            candidates(&tracker, height),
+            MAX_NOTIFICATIONS_PER_HEIGHT + 2
+        );
+    }
+
+    #[async_test]
+    async fn connected_sources_do_not_use_limits_of_relay() {
+        let (mut tracker, _store, mut g) = setup_tracker(10).await;
+        let header = g.next();
+        let height = header.height();
+        let hash = header.header.data_hash.unwrap();
+        let relay = PeerId::random();
+
+        for _ in 0..MAX_NOTIFICATIONS_PER_HEIGHT {
+            tracker.on_notification(relay, PeerId::random(), false, hash, height);
+        }
+        let connected = PeerId::random();
+        tracker.on_notification(relay, connected, true, hash, height);
+        assert_eq!(
+            candidates(&tracker, height),
+            MAX_NOTIFICATIONS_PER_HEIGHT + 1
+        );
+
+        // They still use the limits of the source
+        for height in 100..100 + MAX_HEIGHTS_PER_ORIGIN as u64 + 10 {
+            tracker.on_notification(relay, connected, true, hash, height);
+        }
+        assert_eq!(tracker.hash_pools.len(), MAX_HEIGHTS_PER_ORIGIN);
+    }
+
+    #[async_test]
+    async fn all_heights_within_validation_timeout_are_tracked() {
+        const BLOCK_TIME: Duration = Duration::from_millis(800);
+
+        let (mut tracker, _store, _) = setup_tracker(10).await;
+        let hash = Hash::Sha256([1u8; 32]);
+        let peer = PeerId::random();
+        let heights = POOL_VALIDATION_TIMEOUT.div_duration_f64(BLOCK_TIME) as u64;
+        let heights = heights + ROOT_HASH_WINDOW;
+
+        for height in 100..100 + heights {
+            tracker.on_notification(peer, peer, true, hash, height);
+        }
+        assert_eq!(tracker.hash_pools.len() as u64, heights);
+    }
+
+    #[async_test]
+    async fn heights_per_origin_are_limited() {
+        let (mut tracker, _store, _) = setup_tracker(10).await;
+        let hash = Hash::Sha256([1u8; 32]);
+        let peer = PeerId::random();
+        let max = MAX_HEIGHTS_PER_ORIGIN as u64;
+
+        for height in 100..100 + max + 10 {
+            tracker.on_notification(peer, peer, true, hash, height);
+        }
+        assert_eq!(tracker.hash_pools.len(), MAX_HEIGHTS_PER_ORIGIN);
+
+        // Other peers can still announce new heights
+        let other = PeerId::random();
+        tracker.on_notification(other, other, true, hash, 100 + max);
+        assert_eq!(candidates(&tracker, 100 + max), 1);
+    }
+
+    #[async_test]
+    async fn evicted_heights_free_their_slots() {
+        let (mut tracker, store, mut g) = setup_tracker(1).await;
+        let peer = PeerId::random();
+
+        // More heights than the limit, but only a few of them are tracked at once
+        for header in g.next_many(MAX_HEIGHTS_PER_ORIGIN as u64 + 10) {
+            let height = header.height();
+            tracker.on_notification(peer, peer, true, header.header.data_hash.unwrap(), height);
+            store.insert(header).await.unwrap();
+            assert_peers_added(&mut tracker, [&peer]).await;
+            assert_eq!(tracker.get_pool(height).unwrap().count(), 1);
+        }
+    }
+
+    #[async_test]
+    async fn validated_pool_has_unique_peers() {
+        let (mut tracker, store, mut g) = setup_tracker(10).await;
+        let header = g.next();
+        let height = header.height();
+        let hash = header.header.data_hash.unwrap();
+        let peer = PeerId::random();
+
+        tracker.add_peer_for_hash(peer, hash, height);
+        store.insert(header).await.unwrap();
+        assert_peers_added(&mut tracker, [&peer]).await;
+
+        tracker.add_peer_for_hash(peer, hash, height);
+        assert!(poll_until_pending(&mut tracker).await.is_empty());
+        assert_eq!(tracker.get_pool(height).unwrap().count(), 1);
+    }
+
+    fn candidates(tracker: &PoolTracker<InMemoryStore>, height: u64) -> usize {
+        match &tracker.hash_pools[&height] {
+            PeerPool::Candidates((voted, _)) => voted.len(),
+            PeerPool::Validated(_) => panic!("pool is validated"),
+        }
     }
 
     async fn setup_tracker(

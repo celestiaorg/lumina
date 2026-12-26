@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fmt::Debug;
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -13,7 +13,7 @@ use libp2p::swarm::behaviour::toggle::Toggle;
 use libp2p::swarm::dial_opts::{DialOpts, PeerCondition};
 use libp2p::swarm::{ConnectionId, DialError, NetworkBehaviour, NetworkInfo, Swarm, SwarmEvent};
 use libp2p::{PeerId, autonat, identify, kad, ping};
-use lumina_utils::time::Interval;
+use lumina_utils::time::{Instant, Interval};
 use multihash_codetable::{Code, MultihashDigest};
 use tokio::select;
 use tokio::sync::watch;
@@ -35,6 +35,11 @@ static ARCHIVAL_NODE_TOPIC: LazyLock<RecordKey> = LazyLock::new(|| dht_topic("/a
 const BOOTNODE_PROTECT_TAG: u32 = 0;
 const FULL_PROTECT_TAG: u32 = 1;
 const ARCHIVAL_PROTECT_TAG: u32 = 2;
+
+/// How long a peer stays blacklisted.
+const BLACKLIST_DURATION: Duration = Duration::from_secs(60 * 60);
+/// Maximum number of blacklisted peers. The oldest entries are removed first.
+const MAX_BLACKLISTED_PEERS: usize = 10_000;
 
 const PEER_HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(60);
 const AGGRESSIVE_PEER_HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(10);
@@ -73,6 +78,8 @@ where
     event_pub: EventPublisher,
     bootnodes: HashMap<PeerId, Vec<Multiaddr>>,
     listeners: Vec<ListenerId>,
+    /// Blacklisted peers, ordered by the time they were blacklisted.
+    blacklisted: VecDeque<(PeerId, Instant)>,
     peer_health_check_interval: Interval,
     gc_interval: Interval,
     first_connection_established: bool,
@@ -163,6 +170,7 @@ where
             event_pub,
             bootnodes: bootnodes_map,
             listeners,
+            blacklisted: VecDeque::new(),
             peer_health_check_interval,
             gc_interval,
             first_connection_established: false,
@@ -202,6 +210,7 @@ where
                 }
                 _ = self.gc_interval.tick() => {
                     self.peer_tracker.gc();
+                    self.expire_blacklisted(BLACKLIST_DURATION);
                 }
                 ev = self.swarm.select_next_some() => {
                     if let Some(ev) = self.on_swarm_event(ev) {
@@ -563,7 +572,30 @@ where
             return false;
         }
         debug!("Peer blacklisted: {peer_id}");
+
+        self.blacklisted.push_back((*peer_id, Instant::now()));
+        if self.blacklisted.len() > MAX_BLACKLISTED_PEERS {
+            self.unblock_oldest_blacklisted();
+        }
+
         true
+    }
+
+    /// Unblock peers that were blacklisted at least `max_age` ago.
+    fn expire_blacklisted(&mut self, max_age: Duration) {
+        while self
+            .blacklisted
+            .front()
+            .is_some_and(|(_, blacklisted_at)| blacklisted_at.elapsed() >= max_age)
+        {
+            self.unblock_oldest_blacklisted();
+        }
+    }
+
+    fn unblock_oldest_blacklisted(&mut self) {
+        if let Some((peer_id, _)) = self.blacklisted.pop_front() {
+            self.swarm.behaviour_mut().blacklist.unblock_peer(peer_id);
+        }
     }
 
     fn on_peer_connected(&mut self, peer_id: &PeerId, connection_id: ConnectionId) {
@@ -742,7 +774,67 @@ pub(crate) fn dht_topic(topic: &str) -> RecordKey {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::events::EventChannel;
     use cid::Cid;
+    use libp2p::swarm::dummy;
+    use lumina_utils::test_utils::async_test;
+
+    async fn new_swarm_manager() -> SwarmManager<dummy::Behaviour> {
+        let event_pub = EventChannel::new().publisher();
+        let peer_tracker = PeerTracker::new(event_pub.clone());
+
+        SwarmManager::new(
+            "private",
+            &Keypair::generate_ed25519(),
+            &[],
+            &[],
+            peer_tracker,
+            event_pub,
+        )
+        .await
+        .unwrap()
+    }
+
+    fn is_blacklisted(manager: &SwarmManager<dummy::Behaviour>, peer_id: &PeerId) -> bool {
+        let blacklist = &manager.swarm.behaviour().blacklist;
+        blacklist.blocked_peers().contains(peer_id)
+    }
+
+    #[async_test]
+    async fn blacklisted_peers_expire() {
+        let mut manager = new_swarm_manager().await;
+        let peer_id = PeerId::random();
+
+        assert!(manager.blacklist_peer(&peer_id));
+        assert!(!manager.blacklist_peer(&peer_id));
+
+        manager.expire_blacklisted(BLACKLIST_DURATION);
+        assert!(is_blacklisted(&manager, &peer_id));
+
+        manager.expire_blacklisted(Duration::ZERO);
+        assert!(!is_blacklisted(&manager, &peer_id));
+        assert!(manager.blacklist_peer(&peer_id));
+    }
+
+    #[async_test]
+    async fn blacklist_size_is_limited() {
+        let mut manager = new_swarm_manager().await;
+        let first = PeerId::random();
+        let last = PeerId::random();
+
+        manager.blacklist_peer(&first);
+        for _ in 1..MAX_BLACKLISTED_PEERS {
+            manager.blacklist_peer(&PeerId::random());
+        }
+        assert!(is_blacklisted(&manager, &first));
+
+        manager.blacklist_peer(&last);
+        assert!(!is_blacklisted(&manager, &first));
+        assert!(is_blacklisted(&manager, &last));
+
+        let blacklist = &manager.swarm.behaviour().blacklist;
+        assert_eq!(blacklist.blocked_peers().len(), MAX_BLACKLISTED_PEERS);
+    }
 
     #[test]
     fn dht_key() {
