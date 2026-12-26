@@ -20,7 +20,7 @@ use tracing::{debug, warn};
 use wasm_bindgen::{JsCast, JsValue};
 
 use crate::block_ranges::BlockRanges;
-use crate::store::utils::VerifiedExtendedHeaders;
+use crate::store::utils::{VerifiedExtendedHeaders, deserialize_extended_header};
 use crate::store::{Result, SamplingMetadata, Store, StoreError, StoreInsertionError};
 use crate::utils::{NamedLock, NamedLockError};
 
@@ -199,8 +199,7 @@ impl IndexedDbStore {
         };
 
         let serialized_header = from_value::<ExtendedHeaderEntry>(header_entry)?.header;
-        ExtendedHeader::decode(serialized_header.as_ref())
-            .map_err(|e| StoreError::StoredDataError(e.to_string()))
+        deserialize_extended_header(&serialized_header)
     }
 
     async fn get_stored_header_ranges(&self) -> Result<BlockRanges> {
@@ -530,8 +529,7 @@ async fn get_by_height(header_store: &rexie::Store, height: u64) -> Result<Exten
     };
 
     let serialized_header = from_value::<ExtendedHeaderEntry>(header_entry)?.header;
-    ExtendedHeader::decode(serialized_header.as_ref())
-        .map_err(|e| StoreError::StoredDataError(e.to_string()))
+    deserialize_extended_header(&serialized_header)
 }
 
 async fn verify_against_neighbours(
@@ -949,8 +947,7 @@ mod v2 {
 
         let serialized_header = from_value::<ExtendedHeaderEntry>(store_head)?.header;
 
-        ExtendedHeader::decode(serialized_header.as_ref())
-            .map_err(|e| StoreError::StoredDataError(e.to_string()))
+        deserialize_extended_header(&serialized_header)
     }
 }
 

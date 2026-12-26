@@ -6,6 +6,7 @@ use std::fmt::{Display, Formatter};
 use std::time::Duration;
 
 use celestia_proto::header::pb::ExtendedHeader as RawExtendedHeader;
+use prost::Message;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 #[cfg(all(feature = "wasm-bindgen", target_arch = "wasm32"))]
 use serde_wasm_bindgen::to_value;
@@ -106,6 +107,36 @@ impl ExtendedHeader {
         let header = ExtendedHeader::decode(bytes)?;
         header.validate()?;
         Ok(header)
+    }
+
+    /// Decode protobuf encoded header without validating it.
+    ///
+    /// # Note
+    ///
+    /// Use this only for headers that were already validated, e.g. the ones read back
+    /// from a local store. For any other source use [`ExtendedHeader::decode_and_validate`].
+    pub fn decode_unchecked(bytes: &[u8]) -> Result<Self> {
+        Self::from_raw_unchecked(RawExtendedHeader::decode(bytes)?)
+    }
+
+    fn from_raw_unchecked(value: RawExtendedHeader) -> Result<Self> {
+        let header = value.header.ok_or(Error::MissingHeader)?.try_into()?;
+        let commit = value.commit.ok_or(Error::MissingCommit)?.try_into()?;
+        let validator_set = value
+            .validator_set
+            .ok_or(Error::MissingValidatorSet)?
+            .try_into()?;
+        let dah = value
+            .dah
+            .ok_or(Error::MissingDataAvailabilityHeader)?
+            .try_into()?;
+
+        Ok(ExtendedHeader {
+            header,
+            commit,
+            validator_set,
+            dah,
+        })
     }
 
     /// Get the app version.
@@ -573,23 +604,7 @@ impl TryFrom<RawExtendedHeader> for ExtendedHeader {
     type Error = Error;
 
     fn try_from(value: RawExtendedHeader) -> Result<Self, Self::Error> {
-        let header = value.header.ok_or(Error::MissingHeader)?.try_into()?;
-        let commit = value.commit.ok_or(Error::MissingCommit)?.try_into()?;
-        let validator_set = value
-            .validator_set
-            .ok_or(Error::MissingValidatorSet)?
-            .try_into()?;
-        let dah = value
-            .dah
-            .ok_or(Error::MissingDataAvailabilityHeader)?
-            .try_into()?;
-
-        let eh = ExtendedHeader {
-            header,
-            commit,
-            validator_set,
-            dah,
-        };
+        let eh = ExtendedHeader::from_raw_unchecked(value)?;
 
         // `celestia-rpc` and `celestia-client` rely on this and do not validate again.
         eh.validate()?;
@@ -757,6 +772,20 @@ impl<'de> Deserialize<'de> for ExtendedHeader {
 mod tests {
     use super::*;
     use crate::test_utils::{generate_dummy_eds, invalidate, unverify};
+
+    #[test]
+    fn decode_unchecked_does_not_validate() {
+        let mut header = sample_eh_chain_1_block_27();
+        let bytes = header.clone().encode_vec();
+        assert_eq!(ExtendedHeader::decode_unchecked(&bytes).unwrap(), header);
+
+        invalidate(&mut header);
+        let bytes = header.clone().encode_vec();
+        assert_eq!(ExtendedHeader::decode_unchecked(&bytes).unwrap(), header);
+        ExtendedHeader::decode_and_validate(&bytes).unwrap_err();
+
+        ExtendedHeader::decode_unchecked(&bytes[1..]).unwrap_err();
+    }
 
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;

@@ -142,6 +142,9 @@ pub trait Store: Send + Sync + Debug {
     ///
     /// New insertion should pass all the constraints in [`BlockRanges::check_insertion_constraints`],
     /// additionally it should be [`ExtendedHeader::verify`]ed against neighbour headers.
+    ///
+    /// The store does not validate the headers, neither here nor when they are read. Callers
+    /// must call [`ExtendedHeader::validate`] on headers from untrusted sources first.
     async fn insert<R>(&self, headers: R) -> Result<()>
     where
         R: TryInto<VerifiedExtendedHeaders> + Send,
@@ -348,7 +351,7 @@ mod tests {
     use super::*;
     use crate::test_utils::ExtendedHeaderGeneratorExt;
     use celestia_types::Height;
-    use celestia_types::test_utils::ExtendedHeaderGenerator;
+    use celestia_types::test_utils::{ExtendedHeaderGenerator, invalidate};
     use rstest::rstest;
     // rstest only supports attributes which last segment is `test`
     // https://docs.rs/rstest/0.18.2/rstest/attr.rstest.html#inject-test-attribute
@@ -518,6 +521,27 @@ mod tests {
         assert_eq!(s.get_head().await.unwrap(), header);
         assert_eq!(s.get_by_height(1).await.unwrap(), header);
         assert_eq!(s.get_by_hash(&header.hash()).await.unwrap(), header);
+    }
+
+    #[rstest]
+    #[case::in_memory(new_in_memory_store())]
+    #[cfg_attr(not(target_arch = "wasm32"), case::redb(new_redb_store()))]
+    #[cfg_attr(target_arch = "wasm32", case::indexed_db(new_indexed_db_store()))]
+    #[self::test]
+    async fn stored_headers_are_not_validated_on_read<S: Store>(
+        #[case]
+        #[future(awt)]
+        s: S,
+    ) {
+        let mut header = ExtendedHeaderGenerator::new().next();
+        invalidate(&mut header);
+
+        s.insert(header.clone()).await.unwrap();
+
+        assert_eq!(s.get_head().await.unwrap(), header);
+        assert_eq!(s.get_by_height(1).await.unwrap(), header);
+        assert_eq!(s.get_by_hash(&header.hash()).await.unwrap(), header);
+        s.remove_height(1).await.unwrap();
     }
 
     #[rstest]
