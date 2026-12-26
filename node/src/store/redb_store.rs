@@ -467,9 +467,7 @@ impl RedbStore {
                 )));
             };
 
-            let hash = ExtendedHeader::decode(header.value())
-                .map_err(|e| StoreError::StoredDataError(e.to_string()))?
-                .hash();
+            let hash = deserialize_extended_header(header.value())?.hash();
 
             if heights_table.remove(hash.as_bytes())?.is_none() {
                 return Err(StoreError::StoredDataError(format!(

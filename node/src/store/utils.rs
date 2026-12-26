@@ -3,9 +3,9 @@ use lumina_utils::executor::yield_now;
 #[cfg(not(target_arch = "wasm32"))]
 use tendermint_proto::Protobuf;
 
-use crate::store::Result;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::store::{SamplingMetadata, StoreError};
+use crate::store::SamplingMetadata;
+use crate::store::{Result, StoreError};
 
 pub(crate) const VALIDATIONS_PER_YIELD: usize = 4;
 
@@ -111,9 +111,13 @@ pub(crate) fn deserialize_sampling_metadata(bytes: &[u8]) -> Result<SamplingMeta
 }
 
 /// Deserializes [`ExtendedHeader`] and returns [`StoreError::StoredDataError`] on failure.
-#[cfg(not(target_arch = "wasm32"))]
+///
+/// The header is not validated here. Callers of [`Store::insert`] are expected to validate
+/// headers before they store them.
+///
+/// [`Store::insert`]: crate::store::Store::insert
 pub(crate) fn deserialize_extended_header(bytes: &[u8]) -> Result<ExtendedHeader> {
-    ExtendedHeader::decode(bytes).map_err(|e| {
+    ExtendedHeader::decode_unchecked(bytes).map_err(|e| {
         let s = format!("Stored ExtendedHeader cannot be deserialized: {e}");
         StoreError::StoredDataError(s)
     })
