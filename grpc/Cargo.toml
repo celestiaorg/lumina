@@ -71,6 +71,7 @@ celestia-proto = { workspace = true, features = ["tonic-server"] }
 celestia-rpc.workspace = true
 futures.workspace = true
 lumina-utils = { workspace = true, features = ["test-utils"] }
+serde_json.workspace = true
 tonic = { workspace = true, features = ["router"] }
 tracing-subscriber.workspace = true
 
