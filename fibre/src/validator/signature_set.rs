@@ -42,7 +42,7 @@ impl SignatureSet {
     /// # Arguments
     ///
     /// * `validators` - The full ordered validator list.
-    /// * `target_voting_power` - Fraction of total voting power required (e.g. 2/3).
+    /// * `target_voting_power` - Fraction of total voting power to exceed (e.g. 2/3).
     /// * `required_bytes_signed` - The exact bytes each signature must cover.
     fn new(
         validators: Vec<ValidatorInfo>,
@@ -50,14 +50,13 @@ impl SignatureSet {
         required_bytes_signed: Vec<u8>,
     ) -> Self {
         let total_voting_power: u64 = validators.iter().map(ValidatorInfo::voting_power).sum();
-        let min_required_voting_power = (total_voting_power as u128)
-            * (target_voting_power.numerator.get() as u128)
+        let target = (total_voting_power as u128) * (target_voting_power.numerator.get() as u128)
             / (target_voting_power.denominator.get() as u128);
-        // celestiaorg/celestia-app v9.0.6 floors without clamping:
-        // https://github.com/celestiaorg/celestia-app/blob/6f4b596e47f80683adb1a161ca7cb640dcd9d206/fibre/validator/signature_set.go#L29-L35
-        // Fibre intentionally requires one signature when that calculation is zero.
-        let min_required_voting_power =
-            u64::try_from(min_required_voting_power.max(1)).unwrap_or(u64::MAX);
+        // The collected power must exceed the target, as in a block commit. A target
+        // of the total voting power or more cannot be exceeded, so it requires all of it.
+        let min_required_voting_power = u64::try_from(target + 1)
+            .unwrap_or(u64::MAX)
+            .min(total_voting_power.max(1));
 
         let capacity = validators.len();
         Self {
@@ -206,7 +205,7 @@ mod tests {
     #[test]
     fn threshold_detection() {
         // Three validators with powers 10, 20, 30. Total = 60.
-        // Threshold = 2/3 => min_required = 60 * 2 / 3 = 40.
+        // Threshold = 2/3 => min_required = 60 * 2 / 3 + 1 = 41.
         let (sk1, v1) = make_validator(10, 1);
         let (sk2, v2) = make_validator(20, 2);
         let (sk3, v3) = make_validator(30, 3);
@@ -219,17 +218,17 @@ mod tests {
             data.to_vec(),
         );
 
-        // v1 (10): total = 10 < 40 => false
+        // v1 (10): total = 10 < 41 => false
         let met = ss.add(&v1, &sign(&sk1, data)).unwrap();
-        assert!(!met, "10 < 40, threshold not met");
+        assert!(!met, "10 < 41, threshold not met");
 
-        // v2 (20): total = 30 < 40 => false
+        // v2 (20): total = 30 < 41 => false
         let met = ss.add(&v2, &sign(&sk2, data)).unwrap();
-        assert!(!met, "30 < 40, threshold not met");
+        assert!(!met, "30 < 41, threshold not met");
 
-        // v3 (30): total = 60 >= 40 => true
+        // v3 (30): total = 60 >= 41 => true
         let met = ss.add(&v3, &sign(&sk3, data)).unwrap();
-        assert!(met, "60 >= 40, threshold should be met");
+        assert!(met, "60 >= 41, threshold should be met");
     }
 
     #[test]
@@ -272,7 +271,7 @@ mod tests {
 
         let ss = SignatureSet::new(vec![v1.clone(), v2.clone()], fraction(2, 3), data.to_vec());
 
-        // Only v1 signs. Total power = 10, required = 30 * 2 / 3 = 20.
+        // Only v1 signs. Total power = 10, required = 30 * 2 / 3 + 1 = 21.
         ss.add(&v1, &sign(&sk1, data)).unwrap();
 
         let result = ss.signatures();
@@ -283,21 +282,39 @@ mod tests {
                 required,
             } => {
                 assert_eq!(collected, 10);
-                assert_eq!(required, 20);
+                assert_eq!(required, 21);
             }
             other => panic!("expected NotEnoughSignatures, got: {other}"),
         }
     }
 
     #[test]
-    fn threshold_uses_floor_and_inclusive_comparison() {
-        let (sk1, v1) = make_validator(33, 1);
-        let (_sk2, v2) = make_validator(17, 2);
-        let data = b"floor test";
-        let ss = SignatureSet::new(vec![v1.clone(), v2], fraction(2, 3), data.to_vec());
+    fn threshold_is_strictly_more_than_the_target() {
+        let (sk1, v1) = make_validator(20, 1);
+        let (sk2, v2) = make_validator(1, 2);
+        let (_sk3, v3) = make_validator(9, 3);
+        let data = b"strict test";
+        let ss = SignatureSet::new(
+            vec![v1.clone(), v2.clone(), v3],
+            fraction(2, 3),
+            data.to_vec(),
+        );
 
         let met = ss.add(&v1, &sign(&sk1, data)).unwrap();
-        assert!(met, "33 >= floor(50 * 2/3) = 33");
+        assert!(!met, "20 is exactly 2/3 of 30");
+        let met = ss.add(&v2, &sign(&sk2, data)).unwrap();
+        assert!(met, "21 is more than 2/3 of 30");
+    }
+
+    #[test]
+    fn full_target_requires_all_voting_power() {
+        let (sk1, v1) = make_validator(20, 1);
+        let (sk2, v2) = make_validator(10, 2);
+        let data = b"full test";
+        let ss = SignatureSet::new(vec![v1.clone(), v2.clone()], fraction(1, 1), data.to_vec());
+
+        assert!(!ss.add(&v1, &sign(&sk1, data)).unwrap());
+        assert!(ss.add(&v2, &sign(&sk2, data)).unwrap());
     }
 
     #[test]
@@ -325,14 +342,14 @@ mod tests {
 
         let ss = SignatureSet::new(vec![v.clone()], fraction(2, 3), data.to_vec());
 
-        // min_required = 25 * 2 / 3 = 16 (integer division).
-        // First add: power = 25 >= 16 => true
+        // min_required = 25 * 2 / 3 + 1 = 17 (integer division).
+        // First add: power = 25 >= 17 => true
         let met = ss.add(&v, &sign(&sk, data)).unwrap();
-        assert!(met, "first add: 25 >= 16, threshold met");
+        assert!(met, "first add: 25 >= 17, threshold met");
 
         // Second add: power still 25 (not accumulated) >= 16 => true
         let met = ss.add(&v, &sign(&sk, data)).unwrap();
-        assert!(met, "second add: 25 >= 16, threshold still met");
+        assert!(met, "second add: 25 >= 17, threshold still met");
 
         // Verify the signature map has exactly one entry (overwritten).
         let sigs = ss.signatures().unwrap();

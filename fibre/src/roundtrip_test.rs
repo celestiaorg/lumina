@@ -74,8 +74,8 @@ async fn roundtrip_with_partial_validator_failure() {
 
     let client = build_test_client(val_set, connector, "roundtrip-test");
 
-    // Total voting power = 800. 2/3 threshold = 533.
-    // 3 good validators have 600 voting power > 533 → upload should succeed.
+    // Total voting power = 800. More than 2/3 is 534.
+    // 3 good validators have 600 voting power >= 534 → upload should succeed.
     let signed = client
         .upload(
             &k256::ecdsa::SigningKey::random(&mut rand::rngs::OsRng),
