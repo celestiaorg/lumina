@@ -99,6 +99,24 @@ pub enum Error {
     #[error("Transaction {0} wasn't found, it was likely rejected")]
     TxNotFound(Hash),
 
+    /// Estimated gas price is higher than the maximum allowed by the transaction config
+    #[error("Estimated gas price {estimated} exceeds the maximum gas price {max} in tx config")]
+    GasPriceTooHigh {
+        /// Gas price returned by the gas estimation service, in `utia`.
+        estimated: f64,
+        /// Maximum gas price allowed by the transaction config, in `utia`.
+        max: f64,
+    },
+
+    /// Estimated fee is higher than the maximum allowed by the transaction config
+    #[error("Estimated fee {estimated}utia exceeds the maximum fee {max}utia in tx config")]
+    FeeTooHigh {
+        /// Fee computed from the estimated gas limit or gas price, in `utia`.
+        estimated: u64,
+        /// Maximum fee allowed by the transaction config, in `utia`.
+        max: u64,
+    },
+
     /// Provided public key differs from one associated with account
     #[error("Provided public key differs from one associated with account")]
     PublicKeyMismatch,

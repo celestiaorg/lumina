@@ -454,7 +454,7 @@ async fn sign_with_client(
             (usage, gas_price)
         }
     };
-    let fee = (gas_limit as f64 * gas_price).ceil() as u64;
+    let fee = cfg.compute_fee(gas_limit, gas_price)?;
 
     let tx = sign_tx(tx_body, chain_id, &account, pubkey, signer, gas_limit, fee).await?;
     let bytes = match blobs {
@@ -632,10 +632,17 @@ fn map_signing_failure(err: Error) -> SigningFailure<Arc<Error>> {
             original_error: Arc::new(err),
         };
     }
-    SigningFailure {
-        mapped_error: SigningError::Other {
+    let mapped_error = match err {
+        Error::GasPriceTooHigh { estimated, max } => {
+            SigningError::GasPriceTooHigh { estimated, max }
+        }
+        Error::FeeTooHigh { estimated, max } => SigningError::FeeTooHigh { estimated, max },
+        _ => SigningError::Other {
             message: err.to_string(),
         },
+    };
+    SigningFailure {
+        mapped_error,
         original_error: Arc::new(err),
     }
 }
@@ -669,7 +676,10 @@ mod tests {
 
     use super::*;
     use crate::GrpcClient;
+    use crate::client::tests::gas_estimator_client;
     use crate::test_utils::{CELESTIA_GRPC_URL, load_account, new_tx_client};
+    use crate::tx::{DEFAULT_MAX_FEE, DEFAULT_MAX_GAS_PRICE};
+    use celestia_proto::cosmos::bank::v1beta1::MsgSend;
     use celestia_types::Blob;
     use celestia_types::nmt::Namespace;
     use lumina_utils::test_utils::async_test;
@@ -720,6 +730,111 @@ mod tests {
             .unwrap();
         let info = handle.confirm().await.unwrap();
         assert!(info.height > 0);
+    }
+
+    #[async_test]
+    async fn reject_too_high_estimates() {
+        let signer = AccountSigner::from_keypair(load_account().signing_key);
+        let request = TxRequest::message(MsgSend::default(), TxConfig::default());
+
+        for (price, usage) in [
+            (DEFAULT_MAX_GAS_PRICE * 2.0, 1000),
+            (DEFAULT_MAX_GAS_PRICE, DEFAULT_MAX_FEE * 10),
+        ] {
+            let (client, account) = gas_estimator_client(price, usage);
+            let error = sign_with_client(account, &client, &signer, &request, 1)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(
+                    error,
+                    Error::GasPriceTooHigh { .. } | Error::FeeTooHigh { .. }
+                ),
+                "{error}"
+            );
+        }
+
+        let (client, account) = gas_estimator_client(DEFAULT_MAX_GAS_PRICE, 1000);
+        sign_with_client(account, &client, &signer, &request, 1)
+            .await
+            .unwrap();
+    }
+
+    /// Creates a service with a single node, which is only able to estimate gas.
+    fn gas_estimator_service(price: f64, usage: u64) -> TransactionService {
+        let (client, account) = gas_estimator_client(price, usage);
+        let signer = AccountSigner::from_keypair(load_account().signing_key);
+        let node_id: NodeId = Arc::from("default");
+        let config = TxServiceConfig::new(vec![(node_id.clone(), client.clone())], signer);
+
+        let node = NodeClient {
+            node_id: node_id.clone(),
+            client: client.clone(),
+            account: account.clone(),
+            account_signer: config.signer.clone(),
+        };
+        let (submitter, mut worker) = TransactionWorker::new(
+            HashMap::from([(node_id, Arc::new(node))]),
+            config.confirm_interval,
+            config.max_status_batch,
+            Some(account.sequence),
+            config.queue_capacity,
+        );
+        let (done_tx, done_rx) = oneshot::channel();
+        spawn(async move {
+            let _ = done_tx.send(worker.process(CancellationToken::new()).await);
+        });
+
+        TransactionService {
+            inner: Arc::new(TransactionServiceInner {
+                submitter: RwLock::new(submitter),
+                worker: Mutex::new(Some(WorkerHandle { done_rx })),
+                clients: config.nodes.into_iter().collect(),
+                primary_client: client,
+                signer: config.signer,
+                account,
+                confirm_interval: config.confirm_interval,
+                max_status_batch: config.max_status_batch,
+                queue_capacity: config.queue_capacity,
+            }),
+        }
+    }
+
+    #[async_test]
+    async fn too_high_estimate_fails_only_its_request() {
+        let service = gas_estimator_service(DEFAULT_MAX_GAS_PRICE, 1000);
+        let request = |cfg| TxRequest::message(MsgSend::default(), cfg);
+        let low_price = request(TxConfig::default().with_max_gas_price(0.1));
+        let low_fee = request(TxConfig::default().with_max_fee(1));
+
+        // Requests that are already queued are not affected
+        let submitter = service.inner.submitter.read().await.clone();
+        let rejected = submitter.add_tx(low_price.clone()).await.unwrap();
+        let queued = submitter
+            .add_tx(request(TxConfig::default()))
+            .await
+            .unwrap();
+
+        for error in [
+            rejected.signed.await.unwrap().unwrap_err(),
+            rejected.submitted.await.unwrap().unwrap_err(),
+        ] {
+            assert!(matches!(error, Error::GasPriceTooHigh { .. }), "{error}");
+        }
+        let error = rejected.confirmed.await.unwrap().unwrap_err();
+        assert!(matches!(error, StopError::SignError(_)), "{error}");
+        queued.signed.await.unwrap().unwrap();
+
+        let mut worker = service.inner.worker.lock().await;
+        assert!(!worker.as_mut().unwrap().is_finished());
+        drop(worker);
+
+        // The service returns the error of the request
+        let service = gas_estimator_service(DEFAULT_MAX_GAS_PRICE, 1000);
+        let error = service.submit(low_fee).await.err().unwrap();
+        assert!(matches!(error, Error::FeeTooHigh { .. }), "{error}");
+        let error = service.submit(low_price).await.err().unwrap();
+        assert!(matches!(error, Error::GasPriceTooHigh { .. }), "{error}");
     }
 
     fn random_blob(size: RangeInclusive<usize>) -> Blob {

@@ -57,6 +57,21 @@ pub struct BroadcastedTx {
 
 const DEFAULT_CONFIRMATION_INTERVAL_MS: u64 = 500;
 
+/// Default for [`TxConfig::max_gas_price`], in `utia`.
+///
+/// It is 100 times the default minimum gas price of celestia-app, same as in celestia-node.
+pub const DEFAULT_MAX_GAS_PRICE: f64 = 0.4;
+
+/// Default for [`TxConfig::max_fee`], in `utia`. It equals 10 TIA.
+///
+/// It is over 30 times the fee of the biggest possible blob transaction (8 MiB) at the default
+/// minimum gas price of celestia-app.
+///
+/// Both limits apply to estimated values, and this one is reached first for big blobs. At
+/// [`DEFAULT_MAX_GAS_PRICE`] that is the case above about 3 MB, and an 8 MiB blob reaches it
+/// at a gas price of about 0.14 `utia`. Raise [`TxConfig::max_fee`] to pay more for such blobs.
+pub const DEFAULT_MAX_FEE: u64 = 10_000_000;
+
 fn default_confirmation_interval_ms() -> u64 {
     DEFAULT_CONFIRMATION_INTERVAL_MS
 }
@@ -71,6 +86,14 @@ pub struct TxConfig {
     /// Custom gas price for fee calculation. By default, client will query gas
     /// estimation service to get gas price estimate.
     pub gas_price: Option<f64>,
+    /// Maximum gas price accepted from the gas estimation service (in `utia`).
+    /// Defaults to [`DEFAULT_MAX_GAS_PRICE`]. Not applied if `gas_price` is set.
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    pub max_gas_price: Option<f64>,
+    /// Maximum fee for the transaction (in `utia`). Defaults to [`DEFAULT_MAX_FEE`].
+    /// Not applied if both `gas_limit` and `gas_price` are set, as nothing is estimated then.
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    pub max_fee: Option<u64>,
     /// Memo for the transaction
     pub memo: Option<String>,
     /// Priority of the transaction, used with gas estimation service
@@ -92,6 +115,45 @@ impl TxConfig {
     pub fn with_gas_price(mut self, gas_price: f64) -> Self {
         self.gas_price = Some(gas_price);
         self
+    }
+
+    /// Set the maximum gas price accepted from the gas estimation service.
+    pub fn with_max_gas_price(mut self, max_gas_price: f64) -> Self {
+        self.max_gas_price = Some(max_gas_price);
+        self
+    }
+
+    /// Set the maximum fee accepted when gas limit or gas price is estimated.
+    pub fn with_max_fee(mut self, max_fee: u64) -> Self {
+        self.max_fee = Some(max_fee);
+        self
+    }
+
+    /// Compute the transaction fee, from values that were either estimated or set in this config.
+    ///
+    /// Returns an error if an estimated value exceeds the limits of this config.
+    pub(crate) fn compute_fee(&self, gas_limit: u64, gas_price: f64) -> Result<u64, Error> {
+        let max_gas_price = self.max_gas_price.unwrap_or(DEFAULT_MAX_GAS_PRICE);
+        // `NaN` is rejected too
+        let is_price_allowed = gas_price <= max_gas_price;
+        if self.gas_price.is_none() && !is_price_allowed {
+            return Err(Error::GasPriceTooHigh {
+                estimated: gas_price,
+                max: max_gas_price,
+            });
+        }
+
+        let fee = (gas_limit as f64 * gas_price).ceil() as u64;
+        let max_fee = self.max_fee.unwrap_or(DEFAULT_MAX_FEE);
+        let is_estimated = self.gas_limit.is_none() || self.gas_price.is_none();
+        if is_estimated && fee > max_fee {
+            return Err(Error::FeeTooHigh {
+                estimated: fee,
+                max: max_fee,
+            });
+        }
+
+        Ok(fee)
     }
 
     /// Attach memo to this config.
@@ -118,6 +180,8 @@ impl Default for TxConfig {
         TxConfig {
             gas_limit: None,
             gas_price: None,
+            max_gas_price: None,
+            max_fee: None,
             memo: None,
             priority: TxPriority::default(),
             confirmation_interval_ms: DEFAULT_CONFIRMATION_INTERVAL_MS,
@@ -184,6 +248,17 @@ mod wbg {
        */
       gasPrice?: number;
       /**
+       * Maximum gas price accepted from the gas estimation service (in `utia`).
+       * Defaults to 0.4. Not applied if `gasPrice` is set.
+       */
+      maxGasPrice?: number;
+      /**
+       * Maximum fee for the transaction (in `utia`). Defaults to 10 TIA.
+       * Not applied if both `gasLimit` and `gasPrice` are set, as nothing is estimated then.
+       * For blobs above about 3 MB, it can be reached at gas prices below `maxGasPrice`.
+       */
+      maxFee?: bigint; // utia
+      /**
        * Memo for the transaction
        */
       memo?: string;
@@ -226,6 +301,12 @@ mod wbg {
 
         #[wasm_bindgen(method, getter, js_name = gasPrice)]
         pub fn gas_price(this: &JsTxConfig) -> Option<f64>;
+
+        #[wasm_bindgen(method, getter, js_name = maxGasPrice)]
+        pub fn max_gas_price(this: &JsTxConfig) -> Option<f64>;
+
+        #[wasm_bindgen(method, getter, js_name = maxFee)]
+        pub fn max_fee(this: &JsTxConfig) -> Option<u64>;
 
         #[wasm_bindgen(method, getter, js_name = memo)]
         pub fn memo(this: &JsTxConfig) -> Option<String>;
@@ -280,6 +361,8 @@ mod wbg {
             TxConfig {
                 gas_limit: value.gas_limit(),
                 gas_price: value.gas_price(),
+                max_gas_price: value.max_gas_price(),
+                max_fee: value.max_fee(),
                 memo: value.memo(),
                 priority: value.priority().unwrap_or_default(),
                 confirmation_interval_ms: value
@@ -310,5 +393,69 @@ impl From<SubmittedTx> for (BroadcastedTx, AsyncGrpcCall<TxInfo>) {
         }: SubmittedTx,
     ) -> Self {
         (broadcasted_tx, confirm_tx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn estimated_gas_price_is_limited() {
+        let cfg = TxConfig::default();
+
+        assert_eq!(cfg.compute_fee(100, DEFAULT_MAX_GAS_PRICE).unwrap(), 40);
+        for price in [DEFAULT_MAX_GAS_PRICE + 0.001, f64::INFINITY, f64::NAN] {
+            assert!(matches!(
+                cfg.compute_fee(100, price),
+                Err(Error::GasPriceTooHigh { .. })
+            ));
+        }
+
+        let cfg = cfg.with_max_gas_price(1.0);
+        assert_eq!(cfg.compute_fee(100, 1.0).unwrap(), 100);
+        cfg.compute_fee(100, 1.1).unwrap_err();
+    }
+
+    #[test]
+    fn estimated_fee_is_limited() {
+        // Gas limit was estimated
+        let cfg = TxConfig::default().with_gas_price(2.0);
+        let max_gas = DEFAULT_MAX_FEE / 2;
+        assert_eq!(cfg.compute_fee(max_gas, 2.0).unwrap(), DEFAULT_MAX_FEE);
+        for gas_limit in [max_gas + 1, u64::MAX] {
+            assert!(matches!(
+                cfg.compute_fee(gas_limit, 2.0),
+                Err(Error::FeeTooHigh { .. })
+            ));
+        }
+
+        // Gas price was estimated
+        let cfg = TxConfig::default().with_gas_limit(1000).with_max_fee(100);
+        assert_eq!(cfg.compute_fee(1000, 0.1).unwrap(), 100);
+        assert!(matches!(
+            cfg.compute_fee(1000, 0.2),
+            Err(Error::FeeTooHigh {
+                estimated: 200,
+                max: 100
+            })
+        ));
+    }
+
+    #[test]
+    fn explicit_gas_params_are_not_limited() {
+        let cfg = TxConfig::default()
+            .with_gas_limit(DEFAULT_MAX_FEE)
+            .with_gas_price(2.0);
+
+        let fee = cfg.compute_fee(DEFAULT_MAX_FEE, 2.0).unwrap();
+        assert_eq!(fee, 2 * DEFAULT_MAX_FEE);
+    }
+
+    #[test]
+    fn deserialize_config_without_limits() {
+        let json = r#"{"gas_limit":null,"gas_price":null,"memo":null,"priority":"Medium"}"#;
+        let cfg: TxConfig = serde_json::from_str(json).unwrap();
+        assert_eq!(cfg, TxConfig::default());
     }
 }

@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use tracing::debug;
 
+use crate::Error;
 use crate::tx_client_v2::tx_buffer::TxBuffer;
 use crate::tx_client_v2::{
     ConfirmationResponse, NodeEvent, NodeId, NodeResponse, RejectionReason, RequestWithChannels,
@@ -564,6 +565,20 @@ impl<S: TxServer> NodeManager<S> {
                     }
                     SigningError::NetworkError => {
                         node.shared_mut().signing_delay = Some(self.delay);
+                    }
+                    SigningError::GasPriceTooHigh { estimated, max } => {
+                        mutations.push(WorkerMutation::RejectPending {
+                            signed: Error::GasPriceTooHigh { estimated, max },
+                            submitted: Error::GasPriceTooHigh { estimated, max },
+                            confirmed: StopError::SignError(failure.original_error),
+                        });
+                    }
+                    SigningError::FeeTooHigh { estimated, max } => {
+                        mutations.push(WorkerMutation::RejectPending {
+                            signed: Error::FeeTooHigh { estimated, max },
+                            submitted: Error::FeeTooHigh { estimated, max },
+                            confirmed: StopError::SignError(failure.original_error),
+                        });
                     }
                     SigningError::Other { .. } => {
                         stop_error = Some(StopError::SignError(failure.original_error.clone()));
