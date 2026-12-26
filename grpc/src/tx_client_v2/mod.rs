@@ -219,6 +219,12 @@ pub(crate) enum WorkerMutation<TxId: TxIdT, ConfirmInfo, ConfirmResponse, Submit
         seq: u64,
         info: ConfirmInfo,
     },
+    /// Fail the first pending request, with an error for each of its channels.
+    RejectPending {
+        signed: Error,
+        submitted: Error,
+        confirmed: StopError<SubmitErr, ConfirmInfo, ConfirmResponse>,
+    },
     WorkerStop,
 }
 
@@ -234,6 +240,7 @@ impl<TxId: TxIdT, ConfirmInfo, ConfirmResponse, SubmitErr>
                 format!("MarkSubmitted seq={}", sequence)
             }
             WorkerMutation::Confirm { seq, .. } => format!("Confirm seq={}", seq),
+            WorkerMutation::RejectPending { signed, .. } => format!("RejectPending error={signed}"),
             WorkerMutation::WorkerStop => "WorkerStop".to_string(),
         }
     }
@@ -543,6 +550,20 @@ pub enum SigningError {
     },
     /// Transport or RPC error while signing.
     NetworkError,
+    /// Estimated gas price exceeds the limit of the request. Fails only that request.
+    GasPriceTooHigh {
+        /// Gas price returned by the gas estimation service, in `utia`.
+        estimated: f64,
+        /// Maximum gas price allowed by the request, in `utia`.
+        max: f64,
+    },
+    /// Estimated fee exceeds the limit of the request. Fails only that request.
+    FeeTooHigh {
+        /// Fee computed from the estimated values, in `utia`.
+        estimated: u64,
+        /// Maximum fee allowed by the request, in `utia`.
+        max: u64,
+    },
 }
 
 impl SigningError {
@@ -553,6 +574,12 @@ impl SigningError {
             }
             SigningError::Other { message } => format!("Other msg={}", message),
             SigningError::NetworkError => "NetworkError".to_string(),
+            SigningError::GasPriceTooHigh { estimated, max } => {
+                format!("GasPriceTooHigh estimated={estimated} max={max}")
+            }
+            SigningError::FeeTooHigh { estimated, max } => {
+                format!("FeeTooHigh estimated={estimated} max={max}")
+            }
         }
     }
 }
@@ -1075,6 +1102,17 @@ impl<S: TxServer + 'static> TransactionWorker<S> {
                 }
                 WorkerMutation::Confirm { seq, info } => {
                     self.confirm_tx(seq, info);
+                }
+                WorkerMutation::RejectPending {
+                    signed,
+                    submitted,
+                    confirmed,
+                } => {
+                    if let Some(request) = self.transactions.pop_pending() {
+                        let _ = request.sign_tx.send(Err(signed));
+                        let _ = request.submit_tx.send(Err(submitted));
+                        let _ = request.confirm_tx.send(Err(confirmed));
+                    }
                 }
                 WorkerMutation::WorkerStop => {
                     let fatal = self.nodes.tail_stop_error();

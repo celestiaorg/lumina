@@ -908,7 +908,7 @@ impl GrpcClient {
             }
 
             let (gas_limit, gas_price) = res?;
-            let fee = (gas_limit as f64 * gas_price).ceil() as u64;
+            let fee = cfg.compute_fee(gas_limit, gas_price)?;
 
             let tx = sign_tx(
                 pfb.clone(),
@@ -974,7 +974,7 @@ impl GrpcClient {
             }
 
             let (gas_limit, gas_price) = res?;
-            let fee = (gas_limit as f64 * gas_price).ceil() as u64;
+            let fee = cfg.compute_fee(gas_limit, gas_price)?;
 
             let tx = sign_tx(
                 tx.clone(),
@@ -1248,29 +1248,38 @@ fn extract_sequence(msg: &str) -> Result<u64> {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-mod tests {
+pub(crate) mod tests {
     use std::future::{Future, IntoFuture};
     use std::ops::RangeInclusive;
     use std::sync::Arc;
     use std::time::Duration;
 
+    use celestia_proto::celestia::core::v1::gas_estimation::gas_estimator_server::{
+        GasEstimator, GasEstimatorServer,
+    };
+    use celestia_proto::celestia::core::v1::gas_estimation::{
+        EstimateGasPriceAndUsageRequest, EstimateGasPriceAndUsageResponse, EstimateGasPriceRequest,
+        EstimateGasPriceResponse,
+    };
     use celestia_proto::cosmos::bank::v1beta1::MsgSend;
     use celestia_rpc::HeaderClient;
     use celestia_types::Blob;
     use celestia_types::nmt::Namespace;
-    use celestia_types::state::{Coin, ErrorCode};
+    use celestia_types::state::auth::BaseAccount;
+    use celestia_types::state::{AccAddress, Coin, ErrorCode};
     use futures::FutureExt;
     use lumina_utils::test_utils::async_test;
     use lumina_utils::time::{sleep, timeout};
     use rand::{Rng, RngCore};
     use tonic::Code;
 
-    use super::GrpcClient;
-    use crate::grpc::Context;
+    use super::{ChainState, GrpcClient};
+    use crate::grpc::{Context, GasEstimate};
     use crate::test_utils::{
         CELESTIA_GRPC_URL, TestAccount, load_account, new_grpc_client, new_rpc_client,
         new_tx_client, spawn,
     };
+    use crate::tx::{DEFAULT_MAX_FEE, DEFAULT_MAX_GAS_PRICE};
     use crate::{Error, TxConfig};
 
     #[async_test]
@@ -1313,6 +1322,101 @@ mod tests {
                 ));
             }
         }
+    }
+
+    struct MockGasEstimator(GasEstimate);
+
+    #[tonic::async_trait]
+    impl GasEstimator for MockGasEstimator {
+        async fn estimate_gas_price(
+            self: Arc<Self>,
+            _: tonic::Request<EstimateGasPriceRequest>,
+        ) -> Result<tonic::Response<EstimateGasPriceResponse>, tonic::Status> {
+            Ok(tonic::Response::new(EstimateGasPriceResponse {
+                estimated_gas_price: self.0.price,
+            }))
+        }
+
+        async fn estimate_gas_price_and_usage(
+            self: Arc<Self>,
+            _: tonic::Request<EstimateGasPriceAndUsageRequest>,
+        ) -> Result<tonic::Response<EstimateGasPriceAndUsageResponse>, tonic::Status> {
+            Ok(tonic::Response::new(EstimateGasPriceAndUsageResponse {
+                estimated_gas_price: self.0.price,
+                estimated_gas_used: self.0.usage,
+            }))
+        }
+    }
+
+    /// Creates a client that can sign transactions, but is only able to estimate gas.
+    pub(crate) fn gas_estimator_client(price: f64, usage: u64) -> (GrpcClient, BaseAccount) {
+        let account = TestAccount::random();
+        let base_account = BaseAccount {
+            address: AccAddress::from(account.verifying_key),
+            pub_key: None,
+            account_number: 1,
+            sequence: 1,
+        };
+        let estimator = MockGasEstimator(GasEstimate { price, usage });
+        let client = GrpcClient::builder()
+            .transport(GasEstimatorServer::new(estimator))
+            .signer_keypair(account.signing_key)
+            .build()
+            .unwrap();
+
+        let chain_id = "private".parse().unwrap();
+        client
+            .inner
+            .chain_state
+            .set(ChainState { chain_id })
+            .unwrap();
+        let account_state = client.inner.account.as_ref().unwrap();
+        account_state
+            .base
+            .set(tokio::sync::Mutex::new(base_account.clone()))
+            .unwrap();
+
+        (client, base_account)
+    }
+
+    #[async_test]
+    async fn reject_too_high_estimates() {
+        let namespace = Namespace::new_v0(b"fee").unwrap();
+        let blobs = [Blob::new(namespace, vec![1], None).unwrap()];
+        let cfg = TxConfig::default();
+
+        let (client, _) = gas_estimator_client(DEFAULT_MAX_GAS_PRICE * 2.0, 1000);
+        for cfg in [cfg.clone(), cfg.clone().with_gas_limit(1000)] {
+            let message = MsgSend::default();
+            let results = [
+                client.broadcast_message(message, cfg.clone()).await,
+                client.broadcast_blobs(&blobs, cfg).await,
+            ];
+            for result in results {
+                let error = result.unwrap_err();
+                assert!(matches!(error, Error::GasPriceTooHigh { .. }), "{error}");
+            }
+        }
+
+        let (client, _) = gas_estimator_client(DEFAULT_MAX_GAS_PRICE, DEFAULT_MAX_FEE * 10);
+        let results = [
+            client
+                .broadcast_message(MsgSend::default(), cfg.clone())
+                .await,
+            client.broadcast_blobs(&blobs, cfg.clone()).await,
+        ];
+        for result in results {
+            let error = result.unwrap_err();
+            assert!(matches!(error, Error::FeeTooHigh { .. }), "{error}");
+        }
+
+        // With a higher limit, the transaction is signed and the client tries to broadcast it
+        let cfg = cfg.with_max_fee(DEFAULT_MAX_FEE * 10);
+        let error = client
+            .broadcast_message(MsgSend::default(), cfg)
+            .await
+            .unwrap_err();
+        assert!(matches!(error, Error::TonicError(_)), "{error}");
     }
 
     // Confirmation can precede the transaction index and latest app state.

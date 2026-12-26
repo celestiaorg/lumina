@@ -28,7 +28,9 @@ pub use crate::client::GrpcClient;
 pub use crate::error::{Error, GrpcClientBuilderError, Result};
 pub use crate::multi_account_tx::{MultiAccountTxService, MultiAccountTxServiceConfig};
 pub use crate::signer::{AccountSigner, DocSigner};
-pub use crate::tx::{BroadcastedTx, SignDoc, SubmittedTx, TxConfig, TxInfo};
+pub use crate::tx::{
+    BroadcastedTx, DEFAULT_MAX_FEE, DEFAULT_MAX_GAS_PRICE, SignDoc, SubmittedTx, TxConfig, TxInfo,
+};
 /// Warning: [`TransactionService`] is experimental and not recommended for use yet.
 pub use crate::tx_client_impl::{ConfirmHandle, TransactionService, TxServiceConfig};
 pub use crate::tx_client_v2::{NodeId, TxHandle, TxRequest};
